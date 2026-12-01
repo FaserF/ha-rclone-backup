@@ -1,9 +1,17 @@
 {
   "domain": "rclone_backup",
   "name": "Rclone Backup",
-  "codeowners": ["@FaserF"],
+  "categories": [
+    "computers_network.nas_servers",
+    "computers_network.cloud_developer_tools"
+  ],
+  "codeowners": [
+    "@FaserF"
+  ],
   "config_flow": true,
-  "dependencies": ["backup"],
+  "dependencies": [
+    "backup"
+  ],
   "documentation": "https://github.com/FaserF/ha-rclone-backup",
   "integration_type": "service",
   "iot_class": "cloud_polling",

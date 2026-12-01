@@ -1,7 +1,9 @@
 # Rclone Backup for Home Assistant
 
+<!-- ha-marketplace:exclude-start -->
 [![CI](https://github.com/FaserF/ha-rclone-backup/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-rclone-backup/actions/workflows/ci.yml)
 [![Linter](https://github.com/FaserF/ha-rclone-backup/actions/workflows/linter.yml/badge.svg)](https://github.com/FaserF/ha-rclone-backup/actions/workflows/linter.yml)
+<!-- ha-marketplace:exclude-end -->
 
 Home Assistant custom integration providing a native **Backup Agent** backed by **Rclone WebDAV** with **Rclone RC JSON API** quota and health monitoring.
 
@@ -22,17 +24,19 @@ Home Assistant custom integration providing a native **Backup Agent** backed by 
 - Any Rclone instance launched with `rclone serve webdav <remote>: --user ... --pass ... --rc ...` (optionally reverse-proxied over TLS).
 - Generic WebDAV servers (disable **Enable Rclone RC Quota & Version API** during setup to skip RC quota polling).
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### HACS (Custom Repository)
+### Home Assistant Marketplace (fka HACS) (Custom Repository)
 
-1. Add `https://github.com/FaserF/ha-rclone-backup` as a custom integration repository in HACS.
+1. Add `https://github.com/FaserF/ha-rclone-backup` as a custom integration repository in Home Assistant Marketplace (fka HACS).
 2. Install **Rclone Backup** and restart Home Assistant.
 3. Add **Rclone Backup** under **Settings -> Devices & Services -> Add Integration**.
 
 ### Manual
 
 Copy `custom_components/rclone_backup` to `/config/custom_components/rclone_backup` and restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration Parameters
 
@@ -61,4 +65,4 @@ Copy `custom_components/rclone_backup` to `/config/custom_components/rclone_back
 ## Removal
 
 1. Delete the **Rclone Backup** entry under **Settings -> Devices & Services**.
-2. Uninstall via HACS or delete `/config/custom_components/rclone_backup` and restart Home Assistant.
+2. Uninstall via Home Assistant Marketplace (fka HACS) or delete `/config/custom_components/rclone_backup` and restart Home Assistant.

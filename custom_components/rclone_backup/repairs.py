@@ -24,45 +24,49 @@ def async_sync_repair_issues(
     conn_issue_id = f"{ISSUE_CONNECTION_FAILED}_{entry_id}"
     space_issue_id = f"{ISSUE_LOW_STORAGE}_{entry_id}"
 
-    if connection_error:
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            conn_issue_id,
-            is_fixable=False,
-            is_persistent=False,
-            severity=ir.IssueSeverity.ERROR,
-            translation_key=ISSUE_CONNECTION_FAILED,
-            translation_placeholders={
-                "name": entry_title,
-                "error": connection_error,
-            },
-        )
-    else:
-        ir.async_delete_issue(hass, DOMAIN, conn_issue_id)
-
-    free_pct = status.quota.free_percent if status and status.quota else None
-    if (
-        free_pct is not None
-        and low_space_threshold_pct > 0
-        and free_pct < low_space_threshold_pct
+    with ir.async_refresh_issues(
+        hass,
+        DOMAIN,
+        issue_id_pattern=f"({ISSUE_CONNECTION_FAILED}|{ISSUE_LOW_STORAGE})_{entry_id}$",
+        config_entry_id=entry_id,
     ):
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            space_issue_id,
-            is_fixable=False,
-            is_persistent=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key=ISSUE_LOW_STORAGE,
-            translation_placeholders={
-                "name": entry_title,
-                "free_percent": f"{free_pct:.1f}",
-                "threshold": str(low_space_threshold_pct),
-            },
-        )
-    else:
-        ir.async_delete_issue(hass, DOMAIN, space_issue_id)
+        if connection_error:
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                conn_issue_id,
+                config_entry_id=entry_id,
+                is_fixable=False,
+                is_persistent=False,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key=ISSUE_CONNECTION_FAILED,
+                translation_placeholders={
+                    "name": entry_title,
+                    "error": connection_error,
+                },
+            )
+
+        free_pct = status.quota.free_percent if status and status.quota else None
+        if (
+            free_pct is not None
+            and low_space_threshold_pct > 0
+            and free_pct < low_space_threshold_pct
+        ):
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                space_issue_id,
+                config_entry_id=entry_id,
+                is_fixable=False,
+                is_persistent=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_LOW_STORAGE,
+                translation_placeholders={
+                    "name": entry_title,
+                    "free_percent": f"{free_pct:.1f}",
+                    "threshold": str(low_space_threshold_pct),
+                },
+            )
 
 
 def async_clear_repair_issues(hass: HomeAssistant, entry_id: str) -> None:
