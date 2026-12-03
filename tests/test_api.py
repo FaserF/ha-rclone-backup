@@ -196,3 +196,71 @@ async def test_upload_stream_progress() -> None:
     assert written == 12
     assert b"".join(captured) == b"hello-backup"
     assert progress == [6, 12]
+
+
+async def test_ipv4_fallback_on_tls_handshake_failure() -> None:
+    """Verify dual-stack TLS handshake failure falls back to IPv4 session."""
+    import ssl
+    from unittest.mock import MagicMock
+
+    import aiohttp
+
+    primary_calls = 0
+    ipv4_calls = 0
+    closed = False
+
+    class _FakeResp:
+        status = 207
+        headers: dict[str, str] = {}
+
+        async def read(self) -> bytes:
+            return b'<D:multistatus xmlns:D="DAV:"/>'
+
+        async def __aenter__(self) -> _FakeResp:
+            return self
+
+        async def __aexit__(self, *_args: object) -> None:
+            return None
+
+    class _PrimarySession:
+        def request(self, *_args: object, **_kwargs: object):
+            nonlocal primary_calls
+            primary_calls += 1
+            conn_key = MagicMock()
+            raise aiohttp.ClientConnectorSSLError(
+                conn_key, ssl.SSLError("SSLV3_ALERT_HANDSHAKE_FAILURE")
+            )
+
+    class _Ipv4Session:
+        closed = False
+
+        def request(self, *_args: object, **_kwargs: object):
+            nonlocal ipv4_calls
+            ipv4_calls += 1
+            return _FakeResp()
+
+        async def close(self) -> None:
+            nonlocal closed
+            self.closed = True
+            closed = True
+
+    api = RcloneApiClient(
+        _PrimarySession(),  # type: ignore[arg-type]
+        "https://rclone.example.invalid",
+        backup_path="/backups/ha",
+        ipv4_session_factory=lambda: _Ipv4Session(),  # type: ignore[arg-type,return-value]
+    )
+
+    files = await api.async_list_files()
+    assert files == {}
+    assert primary_calls == 1
+    assert ipv4_calls == 1
+    assert api.using_ipv4_fallback is True
+
+    # Subsequent calls stay on IPv4 session
+    await api.async_list_files()
+    assert primary_calls == 1
+    assert ipv4_calls == 2
+
+    await api.async_close()
+    assert closed is True

@@ -130,11 +130,71 @@
   "issues": {
     "connection_failed": {
       "title": "Rclone Backup unreachable ({name})",
-      "description": "Home Assistant could not communicate with the Rclone Backup endpoint ({name}): {error}"
+      "description": "Home Assistant could not communicate with the Rclone Backup endpoint ({name}): {error}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Check & Repair Rclone Connection ({name})",
+            "description": "Automatic check could not restore the connection.\n\n**DNS:** {diagnostics}\n**Error:** {error}\n\nRe-run the automatic check or update the connection settings below.",
+            "data": {
+              "action": "Action",
+              "url": "Server URL",
+              "username": "Username",
+              "password": "Password (leave empty to keep current)",
+              "verify_ssl": "Verify TLS Certificate"
+            }
+          },
+          "auto_fixed": {
+            "title": "Rclone Connection Restored ({name})",
+            "description": "Automatic verification succeeded and the repair issue has been cleared.\n\n**Details:** {summary}"
+          }
+        },
+        "error": {
+          "cannot_connect": "Failed to connect to the Rclone endpoint",
+          "invalid_auth": "Invalid username or password",
+          "unknown": "Unexpected error"
+        },
+        "abort": {
+          "entry_not_found": "Rclone Backup config entry was not found."
+        }
+      }
     },
     "low_storage": {
       "title": "Low Rclone pool storage ({name})",
-      "description": "Rclone storage pool {name} has only {free_percent}% free space remaining (below {threshold}% threshold)."
+      "description": "Rclone storage pool {name} has only {free_percent}% free space remaining (below {threshold}% threshold).",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Check & Adjust Rclone Storage Threshold ({name})",
+            "description": "Pool {name} currently reports {free_percent}% free space (threshold: {threshold}%). Re-check quota now or adjust the warning threshold (0% disables warnings).",
+            "data": {
+              "action": "Action",
+              "low_space_threshold": "Low Free Space Warning Threshold (%)"
+            }
+          },
+          "auto_fixed": {
+            "title": "Rclone Storage Issue Resolved ({name})",
+            "description": "{summary}"
+          }
+        },
+        "abort": {
+          "entry_not_found": "Rclone Backup config entry was not found."
+        }
+      }
+    }
+  },
+  "selector": {
+    "repair_connection_action": {
+      "options": {
+        "auto_repair": "Run automatic check & repair",
+        "update_settings": "Save updated settings & repair"
+      }
+    },
+    "repair_storage_action": {
+      "options": {
+        "refresh_quota": "Re-check storage quota now",
+        "update_threshold": "Save new warning threshold"
+      }
     }
   },
   "services": {

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import socket
+
 from homeassistant.const import (
     CONF_PASSWORD,
     CONF_URL,
@@ -11,7 +13,10 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import (
+    async_create_clientsession,
+    async_get_clientsession,
+)
 from homeassistant.helpers.typing import ConfigType
 
 from .api import RcloneApiClient
@@ -63,6 +68,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bo
         rc_enabled=bool(entry.data.get(CONF_RC_ENABLED, DEFAULT_RC_ENABLED)),
         rc_path=entry.data.get(CONF_RC_PATH, DEFAULT_RC_PATH),
         remote_name=str(entry.data.get(CONF_REMOTE_NAME, DEFAULT_REMOTE_NAME)),
+        ipv4_session_factory=lambda: async_create_clientsession(
+            hass, verify_ssl=verify_ssl, family=socket.AF_INET
+        ),
     )
 
     coordinator = RcloneBackupCoordinator(hass, entry, client)
@@ -83,7 +91,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> b
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         coordinators = hass.data.get(DATA_COORDINATOR_MAP, {})
-        coordinators.pop(entry.entry_id, None)
+        coordinator = coordinators.pop(entry.entry_id, None)
+        if coordinator is not None:
+            await coordinator.client.async_close()
         async_clear_repair_issues(hass, entry.entry_id)
         async_notify_backup_listeners(hass)
         if not coordinators and hass.services.has_service(DOMAIN, SERVICE_REFRESH):

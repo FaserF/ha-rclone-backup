@@ -83,4 +83,5 @@ def mock_rclone_client() -> Generator[AsyncMock]:
         client.async_upload_stream = AsyncMock(return_value=1024)
         client.async_open_download_stream = AsyncMock()
         client.async_delete = AsyncMock(return_value=None)
+        client.async_close = AsyncMock(return_value=None)
         yield client

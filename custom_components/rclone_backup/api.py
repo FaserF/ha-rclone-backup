@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import base64
+import logging
 import posixpath
 import re
+import ssl
 import xml.etree.ElementTree as ET
 from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any
@@ -16,6 +18,15 @@ from homeassistant.helpers.aiohttp_client import ChunkAsyncStreamIterator
 
 from .const import REQUEST_TIMEOUT_SECONDS, UPLOAD_TIMEOUT_SECONDS
 from .models import RcloneQuotaData
+
+LOGGER = logging.getLogger(__name__)
+
+_RETRYABLE_CONNECT_ERRORS = (
+    aiohttp.ClientConnectorSSLError,
+    aiohttp.ClientConnectorError,
+    ssl.SSLError,
+    TimeoutError,
+)
 
 
 class RcloneError(Exception):
@@ -85,9 +96,13 @@ class RcloneApiClient:
         rc_enabled: bool = True,
         rc_path: str = "/rc",
         remote_name: str = "",
+        ipv4_session_factory: Callable[[], aiohttp.ClientSession] | None = None,
     ) -> None:
         """Initialize the Rclone client."""
         self._session = session
+        self._ipv4_session_factory = ipv4_session_factory
+        self._ipv4_session: aiohttp.ClientSession | None = None
+        self._ipv4_fallback_active = False
         self._base_url = base_url.rstrip("/")
         self._backup_path = _normalize_subpath(backup_path)
         self._rc_enabled = rc_enabled
@@ -100,6 +115,37 @@ class RcloneApiClient:
                 "ascii"
             )
             self._auth_header = f"Basic {token}"
+
+    @property
+    def using_ipv4_fallback(self) -> bool:
+        """Return True if client switched to IPv4-only fallback session."""
+        return self._ipv4_fallback_active
+
+    def _active_session(self) -> aiohttp.ClientSession:
+        if self._ipv4_fallback_active and self._ipv4_session is not None:
+            return self._ipv4_session
+        return self._session
+
+    def _try_activate_ipv4_fallback(self, exc: BaseException) -> bool:
+        """Switch to an IPv4-only session after a dual-stack TLS/connect failure."""
+        if self._ipv4_fallback_active or self._ipv4_session_factory is None:
+            return False
+        if not isinstance(exc, _RETRYABLE_CONNECT_ERRORS):
+            return False
+        self._ipv4_session = self._ipv4_session_factory()
+        self._ipv4_fallback_active = True
+        LOGGER.warning(
+            "Primary connection to %s failed (%s); falling back to IPv4",
+            self._base_url,
+            exc,
+        )
+        return True
+
+    async def async_close(self) -> None:
+        """Close any lazily created IPv4 fallback session."""
+        if self._ipv4_session is not None and not self._ipv4_session.closed:
+            await self._ipv4_session.close()
+        self._ipv4_session = None
 
     @property
     def base_url(self) -> str:
@@ -138,28 +184,32 @@ class RcloneApiClient:
         req_headers = dict(headers) if headers else {}
         if self._auth_header:
             req_headers.setdefault("Authorization", self._auth_header)
-        try:
-            async with self._session.request(
-                method,
-                url,
-                headers=req_headers or None,
-                data=data,
-                json=json_body,
-                timeout=timeout,
-            ) as resp:
-                body = await resp.read()
-                resp_headers = dict(resp.headers)
-                if resp.status in (401, 403):
-                    raise RcloneAuthError(
-                        f"Authentication failed ({resp.status}) on {method} {url}"
-                    )
-                return resp.status, resp_headers, body
-        except RcloneAuthError:
-            raise
-        except (aiohttp.ClientError, TimeoutError) as exc:
-            raise RcloneConnectionError(
-                f"Connection failed for {method} {url}: {exc}"
-            ) from exc
+        for attempt in range(2):
+            try:
+                async with self._active_session().request(
+                    method,
+                    url,
+                    headers=req_headers or None,
+                    data=data,
+                    json=json_body,
+                    timeout=timeout,
+                ) as resp:
+                    body = await resp.read()
+                    resp_headers = dict(resp.headers)
+                    if resp.status in (401, 403):
+                        raise RcloneAuthError(
+                            f"Authentication failed ({resp.status}) on {method} {url}"
+                        )
+                    return resp.status, resp_headers, body
+            except RcloneAuthError:
+                raise
+            except (aiohttp.ClientError, TimeoutError) as exc:
+                if attempt == 0 and self._try_activate_ipv4_fallback(exc):
+                    continue
+                raise RcloneConnectionError(
+                    f"Connection failed for {method} {url}: {exc}"
+                ) from exc
+        raise RcloneConnectionError(f"Connection failed for {method} {url}")
 
     async def async_ensure_directory(self) -> None:
         """Ensure target backup directory exists recursively via MKCOL."""
@@ -362,28 +412,36 @@ class RcloneApiClient:
         put_headers = {"Content-Type": "application/octet-stream"}
         if self._auth_header:
             put_headers["Authorization"] = self._auth_header
-        try:
-            async with self._session.put(
-                url,
-                data=_chunk_generator(),
-                headers=put_headers,
-                timeout=timeout,
-            ) as resp:
-                if resp.status in (401, 403):
-                    raise RcloneAuthError(
-                        f"Authentication failed ({resp.status}) uploading {filename}"
-                    )
-                if resp.status not in (200, 201, 204):
-                    text = await resp.text()
-                    raise RcloneConnectionError(
-                        f"WebDAV PUT {filename} failed ({resp.status}): {text[:200]}"
-                    )
-        except (RcloneAuthError, RcloneConnectionError):
-            raise
-        except (aiohttp.ClientError, TimeoutError) as exc:
-            raise RcloneConnectionError(
-                f"Upload stream failed for {filename}: {exc}"
-            ) from exc
+        for attempt in range(2):
+            try:
+                async with self._active_session().put(
+                    url,
+                    data=_chunk_generator(),
+                    headers=put_headers,
+                    timeout=timeout,
+                ) as resp:
+                    if resp.status in (401, 403):
+                        raise RcloneAuthError(
+                            f"Authentication failed ({resp.status}) uploading {filename}"
+                        )
+                    if resp.status not in (200, 201, 204):
+                        text = await resp.text()
+                        raise RcloneConnectionError(
+                            f"WebDAV PUT {filename} failed ({resp.status}): {text[:200]}"
+                        )
+                    return uploaded
+            except (RcloneAuthError, RcloneConnectionError):
+                raise
+            except (aiohttp.ClientError, TimeoutError) as exc:
+                if (
+                    attempt == 0
+                    and uploaded == 0
+                    and self._try_activate_ipv4_fallback(exc)
+                ):
+                    continue
+                raise RcloneConnectionError(
+                    f"Upload stream failed for {filename}: {exc}"
+                ) from exc
         return uploaded
 
     async def async_open_download_stream(self, filename: str) -> AsyncIterator[bytes]:
@@ -395,12 +453,20 @@ class RcloneApiClient:
         get_headers = (
             {"Authorization": self._auth_header} if self._auth_header else None
         )
-        try:
-            resp = await self._session.get(url, headers=get_headers, timeout=timeout)
-        except (aiohttp.ClientError, TimeoutError) as exc:
-            raise RcloneConnectionError(
-                f"Download stream failed for {filename}: {exc}"
-            ) from exc
+        resp: aiohttp.ClientResponse | None = None
+        for attempt in range(2):
+            try:
+                resp = await self._active_session().get(
+                    url, headers=get_headers, timeout=timeout
+                )
+                break
+            except (aiohttp.ClientError, TimeoutError) as exc:
+                if attempt == 0 and self._try_activate_ipv4_fallback(exc):
+                    continue
+                raise RcloneConnectionError(
+                    f"Download stream failed for {filename}: {exc}"
+                ) from exc
+        assert resp is not None
 
         if resp.status in (401, 403):
             resp.release()

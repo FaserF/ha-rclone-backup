@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import socket
 from collections.abc import Mapping
 from typing import Any
 
@@ -24,7 +25,10 @@ from homeassistant.const import (
     CONF_VERIFY_SSL,
 )
 from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import (
+    async_create_clientsession,
+    async_get_clientsession,
+)
 
 from .api import RcloneApiClient, RcloneAuthError, RcloneConnectionError
 from .const import (
@@ -110,8 +114,14 @@ class RcloneBackupConfigFlow(ConfigFlow, domain=DOMAIN):
             rc_enabled=bool(user_input.get(CONF_RC_ENABLED, DEFAULT_RC_ENABLED)),
             rc_path=user_input.get(CONF_RC_PATH, DEFAULT_RC_PATH),
             remote_name=str(user_input.get(CONF_REMOTE_NAME, DEFAULT_REMOTE_NAME)),
+            ipv4_session_factory=lambda: async_create_clientsession(
+                self.hass, verify_ssl=verify_ssl, family=socket.AF_INET
+            ),
         )
-        await client.async_check_connection()
+        try:
+            await client.async_check_connection()
+        finally:
+            await client.async_close()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

@@ -130,11 +130,71 @@
   "issues": {
     "connection_failed": {
       "title": "Rclone Backup nicht erreichbar ({name})",
-      "description": "Home Assistant konnte nicht mit dem Rclone Backup-Endpunkt ({name}) kommunizieren: {error}"
+      "description": "Home Assistant konnte nicht mit dem Rclone Backup-Endpunkt ({name}) kommunizieren: {error}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Rclone-Verbindung prüfen & reparieren ({name})",
+            "description": "Die automatische Prüfung konnte die Verbindung nicht wiederherstellen.\n\n**DNS:** {diagnostics}\n**Fehler:** {error}\n\nPrüfung erneut ausführen oder Verbindungseinstellungen unten anpassen.",
+            "data": {
+              "action": "Aktion",
+              "url": "Server-URL",
+              "username": "Benutzername",
+              "password": "Passwort (leer lassen zum Beibehalten)",
+              "verify_ssl": "TLS-Zertifikat prüfen"
+            }
+          },
+          "auto_fixed": {
+            "title": "Rclone-Verbindung wiederhergestellt ({name})",
+            "description": "Die automatische Prüfung war erfolgreich und die Reparaturmeldung wurde behoben.\n\n**Details:** {summary}"
+          }
+        },
+        "error": {
+          "cannot_connect": "Verbindung zum Rclone-Endpunkt fehlgeschlagen",
+          "invalid_auth": "Ungültiger Benutzername oder Passwort",
+          "unknown": "Unerwarteter Fehler"
+        },
+        "abort": {
+          "entry_not_found": "Rclone Backup-Konfigurationseintrag nicht gefunden."
+        }
+      }
     },
     "low_storage": {
       "title": "Wenig Speicher im Rclone-Pool ({name})",
-      "description": "Der Rclone-Speicherpool {name} hat nur noch {free_percent}% freien Speicher (unter dem Schwellwert von {threshold}%)."
+      "description": "Der Rclone-Speicherpool {name} hat nur noch {free_percent}% freien Speicher (unter dem Schwellwert von {threshold}%).",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Rclone-Speicher prüfen & Schwellwert anpassen ({name})",
+            "description": "Pool {name} meldet aktuell {free_percent}% freien Speicher (Schwellwert: {threshold}%). Quota jetzt erneut prüfen oder Warnschwellwert anpassen (0% deaktiviert die Warnung).",
+            "data": {
+              "action": "Aktion",
+              "low_space_threshold": "Schwellwert für Speicherwarnung (%)"
+            }
+          },
+          "auto_fixed": {
+            "title": "Rclone-Speicherproblem behoben ({name})",
+            "description": "{summary}"
+          }
+        },
+        "abort": {
+          "entry_not_found": "Rclone Backup-Konfigurationseintrag nicht gefunden."
+        }
+      }
+    }
+  },
+  "selector": {
+    "repair_connection_action": {
+      "options": {
+        "auto_repair": "Automatische Prüfung & Reparatur ausführen",
+        "update_settings": "Geänderte Einstellungen speichern & reparieren"
+      }
+    },
+    "repair_storage_action": {
+      "options": {
+        "refresh_quota": "Speicher-Quota jetzt erneut prüfen",
+        "update_threshold": "Neuen Warnschwellwert speichern"
+      }
     }
   },
   "services": {
