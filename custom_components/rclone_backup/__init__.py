@@ -74,7 +74,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bo
     )
 
     coordinator = RcloneBackupCoordinator(hass, entry, client)
-    await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
     coordinators = hass.data.setdefault(DATA_COORDINATOR_MAP, {})
@@ -83,6 +82,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bo
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_notify_backup_listeners(hass)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    entry.async_create_background_task(
+        hass,
+        coordinator.async_refresh(),
+        f"{DOMAIN}_first_refresh_{entry.entry_id}",
+    )
     return True
 
 
