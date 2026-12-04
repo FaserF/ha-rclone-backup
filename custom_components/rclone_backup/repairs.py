@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import inspect
 import socket
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
 try:
@@ -11,6 +12,14 @@ try:
 except ImportError:
     import voluptuous as vol  # type: ignore[no-redef]
 from homeassistant.components.repairs import RepairsFlow
+
+if TYPE_CHECKING:
+    from homeassistant.components.repairs import RepairsFlowResult
+else:
+    try:
+        from homeassistant.components.repairs import RepairsFlowResult
+    except ImportError:
+        from homeassistant.data_entry_flow import FlowResult as RepairsFlowResult
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_PASSWORD,
@@ -19,7 +28,6 @@ from homeassistant.const import (
     CONF_VERIFY_SSL,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import (
     async_create_clientsession,
@@ -58,6 +66,23 @@ ACTION_AUTO_REPAIR = "auto_repair"
 ACTION_UPDATE_SETTINGS = "update_settings"
 ACTION_REFRESH_QUOTA = "refresh_quota"
 ACTION_UPDATE_THRESHOLD = "update_threshold"
+_SUPPORTS_ISSUE_CONFIG_ENTRY_ID = (
+    "config_entry_id" in inspect.signature(ir.async_create_issue).parameters
+)
+
+
+def _async_create_issue(
+    hass: HomeAssistant,
+    domain: str,
+    issue_id: str,
+    *,
+    config_entry_id: str | None = None,
+    **kwargs: Any,
+) -> None:
+    """Create a repair issue compatible with HA <2026.12 and 2026.12+."""
+    if _SUPPORTS_ISSUE_CONFIG_ENTRY_ID and config_entry_id is not None:
+        kwargs["config_entry_id"] = config_entry_id
+    ir.async_create_issue(hass, domain, issue_id, **kwargs)
 
 
 def async_sync_repair_issues(
@@ -72,51 +97,49 @@ def async_sync_repair_issues(
     conn_issue_id = f"{ISSUE_CONNECTION_FAILED}_{entry_id}"
     space_issue_id = f"{ISSUE_LOW_STORAGE}_{entry_id}"
 
-    with ir.async_refresh_issues(
-        hass,
-        DOMAIN,
-        issue_id_pattern=f"({ISSUE_CONNECTION_FAILED}|{ISSUE_LOW_STORAGE})_{entry_id}$",
-        config_entry_id=entry_id,
-    ):
-        if connection_error:
-            ir.async_create_issue(
-                hass,
-                DOMAIN,
-                conn_issue_id,
-                config_entry_id=entry_id,
-                data={"entry_id": entry_id},
-                is_fixable=True,
-                is_persistent=False,
-                severity=ir.IssueSeverity.ERROR,
-                translation_key=ISSUE_CONNECTION_FAILED,
-                translation_placeholders={
-                    "name": entry_title,
-                    "error": connection_error,
-                },
-            )
+    if connection_error:
+        _async_create_issue(
+            hass,
+            DOMAIN,
+            conn_issue_id,
+            config_entry_id=entry_id,
+            data={"entry_id": entry_id},
+            is_fixable=True,
+            is_persistent=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key=ISSUE_CONNECTION_FAILED,
+            translation_placeholders={
+                "name": entry_title,
+                "error": connection_error,
+            },
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, conn_issue_id)
 
-        free_pct = status.quota.free_percent if status and status.quota else None
-        if (
-            free_pct is not None
-            and low_space_threshold_pct > 0
-            and free_pct < low_space_threshold_pct
-        ):
-            ir.async_create_issue(
-                hass,
-                DOMAIN,
-                space_issue_id,
-                config_entry_id=entry_id,
-                data={"entry_id": entry_id},
-                is_fixable=True,
-                is_persistent=False,
-                severity=ir.IssueSeverity.WARNING,
-                translation_key=ISSUE_LOW_STORAGE,
-                translation_placeholders={
-                    "name": entry_title,
-                    "free_percent": f"{free_pct:.1f}",
-                    "threshold": str(low_space_threshold_pct),
-                },
-            )
+    free_pct = status.quota.free_percent if status and status.quota else None
+    if (
+        free_pct is not None
+        and low_space_threshold_pct > 0
+        and free_pct < low_space_threshold_pct
+    ):
+        _async_create_issue(
+            hass,
+            DOMAIN,
+            space_issue_id,
+            config_entry_id=entry_id,
+            data={"entry_id": entry_id},
+            is_fixable=True,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_LOW_STORAGE,
+            translation_placeholders={
+                "name": entry_title,
+                "free_percent": f"{free_pct:.1f}",
+                "threshold": str(low_space_threshold_pct),
+            },
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, space_issue_id)
 
 
 def async_clear_repair_issues(hass: HomeAssistant, entry_id: str) -> None:
@@ -155,10 +178,10 @@ async def _async_resolve_dns_summary(hass: HomeAssistant, base_url: str) -> str:
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     try:
         infos = await hass.loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except OSError as exc:
+    except (OSError, RuntimeError) as exc:
         return f"DNS lookup failed ({exc})"
-    ipv4 = sorted({info[4][0] for info in infos if info[0] == socket.AF_INET})
-    ipv6 = sorted({info[4][0] for info in infos if info[0] == socket.AF_INET6})
+    ipv4 = sorted({str(info[4][0]) for info in infos if info[0] == socket.AF_INET})
+    ipv6 = sorted({str(info[4][0]) for info in infos if info[0] == socket.AF_INET6})
     parts = []
     if ipv4:
         parts.append(f"IPv4: {', '.join(ipv4)}")
@@ -233,7 +256,7 @@ class RcloneConnectionRepairFlow(RepairsFlow):
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> RepairsFlowResult:
         """Automatically test & repair, or prompt for updated settings if needed."""
         entry = self._get_entry()
         if entry is None:
@@ -341,7 +364,7 @@ class RcloneConnectionRepairFlow(RepairsFlow):
 
     async def async_step_auto_fixed(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> RepairsFlowResult:
         """Confirm automatic repair result and close the issue."""
         if user_input is not None:
             return self.async_create_entry(data={})
@@ -369,7 +392,7 @@ class RcloneLowStorageRepairFlow(RepairsFlow):
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> RepairsFlowResult:
         """Refresh quota or adjust low space threshold."""
         entry = self._get_entry()
         if entry is None:
@@ -444,7 +467,7 @@ class RcloneLowStorageRepairFlow(RepairsFlow):
 
     async def async_step_auto_fixed(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> RepairsFlowResult:
         """Confirm quota recovery or threshold update."""
         if user_input is not None:
             return self.async_create_entry(data={})
