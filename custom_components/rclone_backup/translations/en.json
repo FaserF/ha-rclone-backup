@@ -160,7 +160,6 @@
     },
     "low_storage": {
       "title": "Low Rclone pool storage ({name})",
-      "description": "Rclone storage pool {name} has only {free_percent}% free space remaining (below {threshold}% threshold).",
       "fix_flow": {
         "step": {
           "init": {
