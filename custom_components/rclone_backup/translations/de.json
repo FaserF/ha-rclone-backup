@@ -130,7 +130,6 @@
   "issues": {
     "connection_failed": {
       "title": "Rclone Backup nicht erreichbar ({name})",
-      "description": "Home Assistant konnte nicht mit dem Rclone Backup-Endpunkt ({name}) kommunizieren: {error}",
       "fix_flow": {
         "step": {
           "init": {
@@ -161,7 +160,6 @@
     },
     "low_storage": {
       "title": "Wenig Speicher im Rclone-Pool ({name})",
-      "description": "Der Rclone-Speicherpool {name} hat nur noch {free_percent}% freien Speicher (unter dem Schwellwert von {threshold}%).",
       "fix_flow": {
         "step": {
           "init": {
