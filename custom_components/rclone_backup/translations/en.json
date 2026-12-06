@@ -130,7 +130,6 @@
   "issues": {
     "connection_failed": {
       "title": "Rclone Backup unreachable ({name})",
-      "description": "Home Assistant could not communicate with the Rclone Backup endpoint ({name}): {error}",
       "fix_flow": {
         "step": {
           "init": {
