@@ -264,3 +264,72 @@ async def test_ipv4_fallback_on_tls_handshake_failure() -> None:
 
     await api.async_close()
     assert closed is True
+
+
+async def test_upload_stream_retries_on_transient_error_and_502() -> None:
+    """Verify async_upload_stream retries mid-stream errors and 502 responses."""
+    from unittest.mock import patch
+
+    import aiohttp
+
+    open_calls = 0
+    attempt_num = 0
+
+    class _FakeResp:
+        def __init__(self, status: int, body: str = "") -> None:
+            self.status = status
+            self._body = body
+
+        async def text(self) -> str:
+            return self._body
+
+        async def __aenter__(self) -> _FakeResp:
+            return self
+
+        async def __aexit__(self, *_args: object) -> None:
+            return None
+
+    class _FakePutCtx:
+        def __init__(self, gen, attempt: int) -> None:
+            self._gen = gen
+            self._attempt = attempt
+
+        async def __aenter__(self) -> _FakeResp:
+            async for _chunk in self._gen:
+                if self._attempt == 1:
+                    raise aiohttp.ClientConnectionError("mid-stream reset")
+            if self._attempt == 2:
+                return _FakeResp(502, "bad gateway")
+            return _FakeResp(201)
+
+        async def __aexit__(self, *_args: object) -> None:
+            return None
+
+    class _FakeSession:
+        def put(self, _url: str, *, data, headers, timeout):
+            nonlocal attempt_num
+            attempt_num += 1
+            return _FakePutCtx(data, attempt_num)
+
+    api = RcloneApiClient(
+        _FakeSession(),  # type: ignore[arg-type]
+        "https://rclone.example.invalid",
+        backup_path="/backups/ha",
+    )
+
+    async def _opener():
+        nonlocal open_calls
+        open_calls += 1
+
+        async def _gen():
+            yield b"part1-"
+            yield b"part2"
+
+        return _gen()
+
+    with patch("custom_components.rclone_backup.api.asyncio.sleep", return_value=None):
+        written = await api.async_upload_stream("retry.tar", _opener)
+
+    assert written == 11
+    assert open_calls == 3
+    assert attempt_num == 3

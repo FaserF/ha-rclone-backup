@@ -169,6 +169,72 @@ SENSOR_DESCRIPTIONS: tuple[RcloneSensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.backups_count,
     ),
+    RcloneSensorEntityDescription(
+        key="folder_sync_status",
+        translation_key="folder_sync_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=["disabled", "idle", "synced", "error"],
+        entity_category=EntityCategory.DIAGNOSTIC,
+        available_fn=lambda data: data.folder_sync is not None,
+        value_fn=lambda data: data.folder_sync.status if data.folder_sync else None,
+        attributes_fn=lambda _coord, data: (
+            {
+                "local_path": data.folder_sync.local_path,
+                "remote_path": data.folder_sync.remote_path,
+                "direction": data.folder_sync.direction,
+                "encryption_enabled": data.folder_sync.encryption_enabled,
+                "files_synced": data.folder_sync.files_synced,
+                "bytes_synced": data.folder_sync.bytes_synced,
+                "last_sync": data.folder_sync.last_sync,
+                "last_error": data.folder_sync.last_error,
+            }
+            if data.folder_sync
+            else {}
+        ),
+    ),
+    RcloneSensorEntityDescription(
+        key="config_sync_status",
+        translation_key="config_sync_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=["disabled", "idle", "in_sync", "updated", "error"],
+        entity_category=EntityCategory.DIAGNOSTIC,
+        available_fn=lambda data: data.config_sync is not None,
+        value_fn=lambda data: data.config_sync.status if data.config_sync else None,
+        attributes_fn=lambda _coord, data: (
+            {
+                "source": data.config_sync.source,
+                "target_path": data.config_sync.target_path,
+                "remotes_count": data.config_sync.remotes_count,
+                "config_hash": data.config_sync.config_hash,
+                "last_sync": data.config_sync.last_sync,
+                "last_error": data.config_sync.last_error,
+            }
+            if data.config_sync
+            else {}
+        ),
+    ),
+    RcloneSensorEntityDescription(
+        key="stream_gateway_status",
+        translation_key="stream_gateway_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=["healthy", "unreachable", "unconfigured"],
+        entity_category=EntityCategory.DIAGNOSTIC,
+        available_fn=lambda data: data.stream_gateway is not None,
+        value_fn=lambda data: (
+            "unconfigured"
+            if not data.stream_gateway or not data.stream_gateway.configured
+            else ("healthy" if data.stream_gateway.healthy else "unreachable")
+        ),
+        attributes_fn=lambda _coord, data: (
+            {
+                "url": data.stream_gateway.url,
+                "transcode_enabled": data.stream_gateway.transcode_enabled,
+                "rclone_remote": data.stream_gateway.rclone_remote,
+            }
+            if data.stream_gateway
+            else {}
+        ),
+    ),
 )
 
 

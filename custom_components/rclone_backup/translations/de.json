@@ -45,6 +45,21 @@
           "remote_name": "Rclone Remote-Name (optional)",
           "verify_ssl": "TLS-Zertifikat prüfen"
         }
+      },
+      "hassio_confirm": {
+        "title": "NGINX Stream Gateway entdeckt ({addon})",
+        "description": "Supervisor hat das NGINX Stream Gateway unter `{gateway_url}` erkannt. Konfiguriere unten deinen primären Rclone WebDAV/RC-Server für Backups, Ordnersynchronisierung und den zentralen `rclone.conf`-Abgleich.",
+        "data": {
+          "name": "Name",
+          "url": "Server-URL",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "backup_path": "Backup-Verzeichnispfad",
+          "rc_enabled": "Rclone RC Quota- & Versions-API aktivieren",
+          "rc_path": "Rclone RC-Pfadpräfix",
+          "remote_name": "Rclone Remote-Name (optional)",
+          "verify_ssl": "TLS-Zertifikat prüfen"
+        }
       }
     },
     "error": {
@@ -65,7 +80,21 @@
         "title": "Rclone Backup Optionen",
         "data": {
           "scan_interval": "Abfrageintervall für Quota & Backups (Sekunden)",
-          "low_space_threshold": "Warnschwelle für wenig freien Speicher (%)"
+          "low_space_threshold": "Warnschwelle für wenig freien Speicher (%)",
+          "folder_sync_enabled": "Verschlüsselte HA-Ordnersynchronisierung aktivieren",
+          "local_sync_path": "Lokaler Home Assistant-Ordnerpfad",
+          "remote_sync_path": "Ziel-Unterordner im Cloud-Pool",
+          "sync_direction": "Synchronisierungsrichtung",
+          "client_encryption_enabled": "Clientseitige AES-GCM-Verschlüsselung aktivieren",
+          "encryption_password": "Passwort für clientseitige Verschlüsselung",
+          "config_sync_enabled": "Zentralen rclone.conf-Abgleich aktivieren",
+          "config_sync_source": "Quelle für Config-Sync",
+          "config_sync_url": "HTTPS/WebDAV-URL für Config-Sync (falls Quelle = URL)",
+          "config_sync_username": "Config-Sync Benutzername (optional)",
+          "config_sync_password": "Config-Sync Passwort (optional)",
+          "config_target_path": "Lokaler Zielpfad für rclone.conf",
+          "stream_gateway_url": "NGINX Stream Gateway URL (automatisch erkannt)",
+          "stream_gateway_transcode": "Live-Transcoding (/transcode) für Video-Media-Source bevorzugen"
         }
       }
     }
@@ -82,6 +111,12 @@
     "button": {
       "refresh": {
         "name": "Status aktualisieren"
+      },
+      "sync_folder": {
+        "name": "Ordner jetzt synchronisieren"
+      },
+      "sync_config": {
+        "name": "rclone.conf jetzt synchronisieren"
       }
     },
     "sensor": {
@@ -113,6 +148,33 @@
       },
       "backups_count": {
         "name": "Anzahl Backups"
+      },
+      "folder_sync_status": {
+        "name": "Ordner-Sync-Status",
+        "state": {
+          "disabled": "Deaktiviert",
+          "idle": "Bereit",
+          "synced": "Synchronisiert",
+          "error": "Fehler"
+        }
+      },
+      "config_sync_status": {
+        "name": "Config-Sync-Status",
+        "state": {
+          "disabled": "Deaktiviert",
+          "idle": "Bereit",
+          "in_sync": "Aktuell",
+          "updated": "Aktualisiert",
+          "error": "Fehler"
+        }
+      },
+      "stream_gateway_status": {
+        "name": "NGINX Stream Gateway",
+        "state": {
+          "healthy": "Erreichbar",
+          "unreachable": "Nicht erreichbar",
+          "unconfigured": "Nicht konfiguriert"
+        }
       }
     }
   },

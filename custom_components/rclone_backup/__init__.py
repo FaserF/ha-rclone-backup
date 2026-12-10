@@ -36,7 +36,12 @@ from .const import (
 )
 from .coordinator import RcloneBackupCoordinator, RcloneConfigEntry
 from .repairs import async_clear_repair_issues
-from .services import SERVICE_REFRESH, async_setup_services
+from .services import (
+    SERVICE_REFRESH,
+    SERVICE_SYNC_CONFIG,
+    SERVICE_SYNC_FOLDER,
+    async_setup_services,
+)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -100,8 +105,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> b
             await coordinator.client.async_close()
         async_clear_repair_issues(hass, entry.entry_id)
         async_notify_backup_listeners(hass)
-        if not coordinators and hass.services.has_service(DOMAIN, SERVICE_REFRESH):
-            hass.services.async_remove(DOMAIN, SERVICE_REFRESH)
+        if not coordinators:
+            for svc in (SERVICE_REFRESH, SERVICE_SYNC_FOLDER, SERVICE_SYNC_CONFIG):
+                if hass.services.has_service(DOMAIN, svc):
+                    hass.services.async_remove(DOMAIN, svc)
     return unload_ok
 
 

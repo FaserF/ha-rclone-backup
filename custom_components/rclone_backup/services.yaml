@@ -5,3 +5,17 @@ refresh:
       selector:
         config_entry:
           integration: rclone_backup
+sync_folder:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: rclone_backup
+sync_config:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: rclone_backup

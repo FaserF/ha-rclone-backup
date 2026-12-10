@@ -2,22 +2,31 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import json
 import logging
-import posixpath
-import re
 import ssl
-import xml.etree.ElementTree as ET
 from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any
-from urllib.parse import quote, unquote, urlparse
+from urllib.parse import quote
 
 import aiohttp
 from homeassistant.components.backup import OnProgressCallback
 from homeassistant.helpers.aiohttp_client import ChunkAsyncStreamIterator
 
-from .const import REQUEST_TIMEOUT_SECONDS, UPLOAD_TIMEOUT_SECONDS
+from .const import (
+    REQUEST_TIMEOUT_SECONDS,
+    RETRYABLE_HTTP_STATUSES,
+    UPLOAD_MAX_ATTEMPTS,
+    UPLOAD_SOCK_READ_SECONDS,
+    UPLOAD_TIMEOUT_SECONDS,
+)
 from .models import RcloneQuotaData
+from .webdav_xml import (
+    parse_propfind_files,
+    to_int_or_none,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -184,7 +193,9 @@ class RcloneApiClient:
         req_headers = dict(headers) if headers else {}
         if self._auth_header:
             req_headers.setdefault("Authorization", self._auth_header)
-        for attempt in range(2):
+        idempotent = method.upper() in ("GET", "HEAD", "PROPFIND", "PUT", "DELETE", "MKCOL")
+        max_attempts = UPLOAD_MAX_ATTEMPTS if idempotent else 2
+        for attempt in range(max_attempts):
             try:
                 async with self._active_session().request(
                     method,
@@ -200,11 +211,36 @@ class RcloneApiClient:
                         raise RcloneAuthError(
                             f"Authentication failed ({resp.status}) on {method} {url}"
                         )
+                    if (
+                        resp.status in RETRYABLE_HTTP_STATUSES
+                        and attempt + 1 < max_attempts
+                    ):
+                        LOGGER.warning(
+                            "Transient HTTP %s on %s %s (attempt %s/%s); retrying",
+                            resp.status,
+                            method,
+                            url,
+                            attempt + 1,
+                            max_attempts,
+                        )
+                        await asyncio.sleep(attempt + 1)
+                        continue
                     return resp.status, resp_headers, body
             except RcloneAuthError:
                 raise
             except (aiohttp.ClientError, TimeoutError) as exc:
                 if attempt == 0 and self._try_activate_ipv4_fallback(exc):
+                    continue
+                if attempt + 1 < max_attempts:
+                    LOGGER.warning(
+                        "Transient connection error on %s %s (attempt %s/%s): %s",
+                        method,
+                        url,
+                        attempt + 1,
+                        max_attempts,
+                        exc,
+                    )
+                    await asyncio.sleep(attempt + 1)
                     continue
                 raise RcloneConnectionError(
                     f"Connection failed for {method} {url}: {exc}"
@@ -315,11 +351,11 @@ class RcloneApiClient:
             ) from exc
 
         return RcloneQuotaData(
-            total=_to_int_or_none(payload.get("total")),
-            used=_to_int_or_none(payload.get("used")),
-            free=_to_int_or_none(payload.get("free")),
-            trashed=_to_int_or_none(payload.get("trashed")),
-            other=_to_int_or_none(payload.get("other")),
+            total=to_int_or_none(payload.get("total")),
+            used=to_int_or_none(payload.get("used")),
+            free=to_int_or_none(payload.get("free")),
+            trashed=to_int_or_none(payload.get("trashed")),
+            other=to_int_or_none(payload.get("other")),
         )
 
     async def async_get_version(self) -> str | None:
@@ -361,7 +397,9 @@ class RcloneApiClient:
             raise RcloneConnectionError(
                 f"WebDAV PROPFIND listing failed with HTTP {status}"
             )
-        return _parse_propfind_files(body, self._backup_path)
+        return parse_propfind_files(
+            body, self._backup_path, error_cls=RcloneConnectionError
+        )
 
     async def async_read_text(self, filename: str) -> str:
         """Download a UTF-8 file (e.g. `.metadata.json`) from the backup folder."""
@@ -407,12 +445,15 @@ class RcloneApiClient:
                 yield chunk
 
         timeout = aiohttp.ClientTimeout(
-            total=UPLOAD_TIMEOUT_SECONDS, sock_connect=30, sock_read=300
+            total=UPLOAD_TIMEOUT_SECONDS,
+            sock_connect=30,
+            sock_read=UPLOAD_SOCK_READ_SECONDS,
         )
         put_headers = {"Content-Type": "application/octet-stream"}
         if self._auth_header:
             put_headers["Authorization"] = self._auth_header
-        for attempt in range(2):
+        for attempt in range(UPLOAD_MAX_ATTEMPTS):
+            uploaded = 0
             try:
                 async with self._active_session().put(
                     url,
@@ -426,11 +467,26 @@ class RcloneApiClient:
                         )
                     if resp.status not in (200, 201, 204):
                         text = await resp.text()
+                        if (
+                            resp.status in RETRYABLE_HTTP_STATUSES
+                            and attempt + 1 < UPLOAD_MAX_ATTEMPTS
+                        ):
+                            LOGGER.warning(
+                                "Transient HTTP %s uploading %s (attempt %s/%s); retrying",
+                                resp.status,
+                                filename,
+                                attempt + 1,
+                                UPLOAD_MAX_ATTEMPTS,
+                            )
+                            await asyncio.sleep(2 * (attempt + 1))
+                            continue
                         raise RcloneConnectionError(
                             f"WebDAV PUT {filename} failed ({resp.status}): {text[:200]}"
                         )
                     return uploaded
-            except (RcloneAuthError, RcloneConnectionError):
+            except RcloneAuthError:
+                raise
+            except RcloneConnectionError:
                 raise
             except (aiohttp.ClientError, TimeoutError) as exc:
                 if (
@@ -438,6 +494,17 @@ class RcloneApiClient:
                     and uploaded == 0
                     and self._try_activate_ipv4_fallback(exc)
                 ):
+                    continue
+                if attempt + 1 < UPLOAD_MAX_ATTEMPTS:
+                    LOGGER.warning(
+                        "Upload stream interrupted for %s at %s bytes (attempt %s/%s): %s",
+                        filename,
+                        uploaded,
+                        attempt + 1,
+                        UPLOAD_MAX_ATTEMPTS,
+                        exc,
+                    )
+                    await asyncio.sleep(2 * (attempt + 1))
                     continue
                 raise RcloneConnectionError(
                     f"Upload stream failed for {filename}: {exc}"
@@ -493,44 +560,38 @@ class RcloneApiClient:
             raise RcloneConnectionError(f"DELETE {filename} failed with HTTP {status}")
 
 
-def _to_int_or_none(value: Any) -> int | None:
-    if value is None:
-        return None
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
+    @property
+    def session(self) -> aiohttp.ClientSession:
+        """Return active aiohttp client session."""
+        return self._active_session()
+
+    async def async_request_raw(
+        self, method: str, url: str, *, headers: dict[str, str] | None = None, data: bytes | None = None, json_body: dict[str, Any] | None = None
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Perform an authenticated HTTP request using the client's retry logic."""
+        return await self._request(method, url, headers=headers, data=data, json_body=json_body)
+
+    async def async_rc_post(
+        self, endpoint: str, json_body: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Execute an Rclone RC JSON POST call and return the parsed dict."""
+        status, _, body = await self._request(
+            "POST", self._rc_url(endpoint), json_body=json_body or {}
+        )
+        if status >= 400:
+            raise RcloneConnectionError(
+                f"Rclone RC {endpoint} failed with HTTP {status}"
+            )
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise RcloneConnectionError(
+                f"Invalid JSON from Rclone RC {endpoint}: {exc}"
+            ) from exc
+        if not isinstance(payload, dict):
+            raise RcloneConnectionError(f"Unexpected RC {endpoint} response type")
+        return payload
 
 
 def _parse_propfind_files(xml_bytes: bytes, target_dir: str) -> dict[str, int]:
-    """Safely parse WebDAV PROPFIND multistatus XML without DTD/entity expansion."""
-    if b"<!DOCTYPE" in xml_bytes or b"<!ENTITY" in xml_bytes:
-        raise RcloneConnectionError("Rejected unsafe XML payload from WebDAV server")
-    end_match = re.search(rb"</(?:[A-Za-z0-9_-]+:)?multistatus>", xml_bytes)
-    if end_match is not None:
-        xml_bytes = xml_bytes[: end_match.end()]
-    try:
-        root = ET.fromstring(xml_bytes)  # noqa: S314
-    except ET.ParseError as exc:
-        raise RcloneConnectionError(f"Malformed WebDAV PROPFIND XML: {exc}") from exc
-
-    target_norm = target_dir.rstrip("/") or "/"
-    files: dict[str, int] = {}
-    for resp_el in root.findall(".//{DAV:}response"):
-        href_el = resp_el.find("{DAV:}href")
-        if href_el is None or not href_el.text:
-            continue
-        parsed_path = unquote(urlparse(href_el.text).path)
-        if parsed_path.rstrip("/") == target_norm.rstrip("/") or parsed_path.endswith(
-            "/"
-        ):
-            continue
-        if resp_el.find(".//{DAV:}resourcetype/{DAV:}collection") is not None:
-            continue
-        filename = posixpath.basename(parsed_path)
-        if not filename:
-            continue
-        size_el = resp_el.find(".//{DAV:}getcontentlength")
-        size = _to_int_or_none(size_el.text if size_el is not None else None) or 0
-        files[filename] = size
-    return files
+    return parse_propfind_files(xml_bytes, target_dir, error_cls=RcloneConnectionError)

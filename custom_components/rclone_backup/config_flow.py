@@ -25,28 +25,57 @@ from homeassistant.const import (
     CONF_VERIFY_SSL,
 )
 from homeassistant.core import callback
+from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import (
     async_create_clientsession,
     async_get_clientsession,
 )
+from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
 from .api import RcloneApiClient, RcloneAuthError, RcloneConnectionError
 from .const import (
+    CONF_ADDON_SLUG,
     CONF_BACKUP_PATH,
+    CONF_CLIENT_ENCRYPTION_ENABLED,
+    CONF_CONFIG_SYNC_ENABLED,
+    CONF_CONFIG_SYNC_PASSWORD,
+    CONF_CONFIG_SYNC_SOURCE,
+    CONF_CONFIG_SYNC_URL,
+    CONF_CONFIG_SYNC_USERNAME,
+    CONF_CONFIG_TARGET_PATH,
+    CONF_ENCRYPTION_PASSWORD,
+    CONF_FOLDER_SYNC_ENABLED,
+    CONF_LOCAL_SYNC_PATH,
     CONF_LOW_SPACE_THRESHOLD,
     CONF_RC_ENABLED,
     CONF_RC_PATH,
     CONF_REMOTE_NAME,
+    CONF_REMOTE_SYNC_PATH,
     CONF_SCAN_INTERVAL,
+    CONF_STREAM_GATEWAY_REMOTE,
+    CONF_STREAM_GATEWAY_TRANSCODE,
+    CONF_STREAM_GATEWAY_URL,
+    CONF_SYNC_DIRECTION,
+    CONFIG_SOURCES,
     DEFAULT_BACKUP_PATH,
+    DEFAULT_CLIENT_ENCRYPTION_ENABLED,
+    DEFAULT_CONFIG_SYNC_ENABLED,
+    DEFAULT_CONFIG_SYNC_SOURCE,
+    DEFAULT_CONFIG_SYNC_URL,
+    DEFAULT_CONFIG_TARGET_PATH,
+    DEFAULT_FOLDER_SYNC_ENABLED,
+    DEFAULT_LOCAL_SYNC_PATH,
     DEFAULT_LOW_SPACE_THRESHOLD,
     DEFAULT_NAME,
     DEFAULT_RC_ENABLED,
     DEFAULT_RC_PATH,
     DEFAULT_REMOTE_NAME,
+    DEFAULT_REMOTE_SYNC_PATH,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_SYNC_DIRECTION,
     DEFAULT_VERIFY_SSL,
     DOMAIN,
+    SYNC_DIRECTIONS,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -93,6 +122,10 @@ class RcloneBackupConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle config flow for Rclone Backup."""
 
     VERSION = 1
+
+    def __init__(self) -> None:
+        """Initialize config flow state."""
+        self._discovered_gateway: dict[str, Any] = {}
 
     @staticmethod
     @callback
@@ -252,6 +285,94 @@ class RcloneBackupConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_hassio(
+        self, discovery_info: HassioServiceInfo
+    ) -> ConfigFlowResult:
+        """Handle Supervisor auto-discovery from the NGINX add-on Stream Gateway."""
+        config = getattr(discovery_info, "config", None) or {}
+        slug = str(config.get("addon") or getattr(discovery_info, "slug", "") or "")
+        host = str(config.get("host") or slug.replace("_", "-"))
+        port = int(config.get("port", 8097))
+        gateway_url = f"http://{host}:{port}" if host else ""
+        transcode = bool(config.get("transcode_enabled", False))
+        remote = str(config.get("rclone_remote", "")).strip()
+
+        if not gateway_url:
+            return self.async_abort(reason="not_supported")
+
+        discovered_data = {
+            CONF_ADDON_SLUG: slug,
+            CONF_STREAM_GATEWAY_URL: gateway_url,
+            CONF_STREAM_GATEWAY_TRANSCODE: transcode,
+            CONF_STREAM_GATEWAY_REMOTE: remote,
+        }
+
+        current_entries = self._async_current_entries()
+        if current_entries:
+            entry = current_entries[0]
+            if (
+                entry.data.get(CONF_STREAM_GATEWAY_URL) != gateway_url
+                or entry.data.get(CONF_STREAM_GATEWAY_TRANSCODE) != transcode
+                or entry.data.get(CONF_STREAM_GATEWAY_REMOTE) != remote
+            ):
+                self.hass.config_entries.async_update_entry(
+                    entry,
+                    data={**entry.data, **discovered_data},
+                )
+                self.hass.async_create_task(
+                    self.hass.config_entries.async_reload(entry.entry_id)
+                )
+            return self.async_abort(reason="already_configured")
+
+        self._discovered_gateway = discovered_data
+        await self.async_set_unique_id(f"hassio_{slug}_{port}")
+        self._abort_if_unique_id_configured()
+        return await self.async_step_hassio_confirm()
+
+    async def async_step_hassio_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm Supervisor discovery and set up Rclone Backup with NGINX link."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            merged = {**self._discovered_gateway, **user_input}
+            unique_id = _normalize_unique_id(
+                merged[CONF_URL],
+                merged.get(CONF_BACKUP_PATH, DEFAULT_BACKUP_PATH),
+            )
+            await self.async_set_unique_id(unique_id)
+            self._abort_if_unique_id_configured()
+            try:
+                await self._async_validate_input(merged)
+            except RcloneAuthError:
+                errors["base"] = "invalid_auth"
+            except RcloneConnectionError:
+                errors["base"] = "cannot_connect"
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Unexpected error during Hassio discovery setup")
+                errors["base"] = "unknown"
+            else:
+                cleaned = {
+                    **merged,
+                    CONF_URL: merged[CONF_URL].strip().rstrip("/"),
+                }
+                return self.async_create_entry(
+                    title=merged.get(CONF_NAME, DEFAULT_NAME),
+                    data=cleaned,
+                )
+
+        return self.async_show_form(
+            step_id="hassio_confirm",
+            data_schema=_build_user_schema(user_input),
+            description_placeholders={
+                "gateway_url": self._discovered_gateway.get(
+                    CONF_STREAM_GATEWAY_URL, ""
+                ),
+                "addon": self._discovered_gateway.get(CONF_ADDON_SLUG, "nginx"),
+            },
+            errors=errors,
+        )
+
 
 class RcloneBackupOptionsFlow(OptionsFlowWithReload):
     """Handle Rclone Backup options."""
@@ -263,22 +384,111 @@ class RcloneBackupOptionsFlow(OptionsFlowWithReload):
         if user_input is not None:
             return self.async_create_entry(data=user_input)
 
+        opts = self.config_entry.options
+        data = self.config_entry.data
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
                     vol.Required(
                         CONF_SCAN_INTERVAL,
-                        default=self.config_entry.options.get(
-                            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-                        ),
+                        default=opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
                     ): vol.All(vol.Coerce(int), vol.Range(min=60, max=3600)),
                     vol.Required(
                         CONF_LOW_SPACE_THRESHOLD,
-                        default=self.config_entry.options.get(
+                        default=opts.get(
                             CONF_LOW_SPACE_THRESHOLD, DEFAULT_LOW_SPACE_THRESHOLD
                         ),
                     ): vol.All(vol.Coerce(int), vol.Range(min=0, max=50)),
+                    vol.Optional(
+                        CONF_FOLDER_SYNC_ENABLED,
+                        default=opts.get(
+                            CONF_FOLDER_SYNC_ENABLED, DEFAULT_FOLDER_SYNC_ENABLED
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_LOCAL_SYNC_PATH,
+                        default=opts.get(CONF_LOCAL_SYNC_PATH, DEFAULT_LOCAL_SYNC_PATH),
+                    ): str,
+                    vol.Optional(
+                        CONF_REMOTE_SYNC_PATH,
+                        default=opts.get(
+                            CONF_REMOTE_SYNC_PATH, DEFAULT_REMOTE_SYNC_PATH
+                        ),
+                    ): str,
+                    vol.Optional(
+                        CONF_SYNC_DIRECTION,
+                        default=opts.get(CONF_SYNC_DIRECTION, DEFAULT_SYNC_DIRECTION),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=list(SYNC_DIRECTIONS),
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_CLIENT_ENCRYPTION_ENABLED,
+                        default=opts.get(
+                            CONF_CLIENT_ENCRYPTION_ENABLED,
+                            DEFAULT_CLIENT_ENCRYPTION_ENABLED,
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_ENCRYPTION_PASSWORD,
+                        default=opts.get(CONF_ENCRYPTION_PASSWORD, ""),
+                    ): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
+                    vol.Optional(
+                        CONF_CONFIG_SYNC_ENABLED,
+                        default=opts.get(
+                            CONF_CONFIG_SYNC_ENABLED, DEFAULT_CONFIG_SYNC_ENABLED
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_CONFIG_SYNC_SOURCE,
+                        default=opts.get(
+                            CONF_CONFIG_SYNC_SOURCE, DEFAULT_CONFIG_SYNC_SOURCE
+                        ),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=list(CONFIG_SOURCES),
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_CONFIG_SYNC_URL,
+                        default=opts.get(CONF_CONFIG_SYNC_URL, DEFAULT_CONFIG_SYNC_URL),
+                    ): str,
+                    vol.Optional(
+                        CONF_CONFIG_SYNC_USERNAME,
+                        default=opts.get(CONF_CONFIG_SYNC_USERNAME, ""),
+                    ): str,
+                    vol.Optional(
+                        CONF_CONFIG_SYNC_PASSWORD,
+                        default=opts.get(CONF_CONFIG_SYNC_PASSWORD, ""),
+                    ): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
+                    vol.Optional(
+                        CONF_CONFIG_TARGET_PATH,
+                        default=opts.get(
+                            CONF_CONFIG_TARGET_PATH, DEFAULT_CONFIG_TARGET_PATH
+                        ),
+                    ): str,
+                    vol.Optional(
+                        CONF_STREAM_GATEWAY_URL,
+                        default=opts.get(
+                            CONF_STREAM_GATEWAY_URL,
+                            data.get(CONF_STREAM_GATEWAY_URL, ""),
+                        ),
+                    ): str,
+                    vol.Optional(
+                        CONF_STREAM_GATEWAY_TRANSCODE,
+                        default=opts.get(
+                            CONF_STREAM_GATEWAY_TRANSCODE,
+                            data.get(CONF_STREAM_GATEWAY_TRANSCODE, False),
+                        ),
+                    ): bool,
                 }
             ),
         )

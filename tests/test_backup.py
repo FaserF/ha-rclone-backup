@@ -130,3 +130,44 @@ async def test_backup_agent_upload_list_download_delete(
 
     unsub()
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+async def test_upload_backup_cleans_up_orphaned_tar_on_metadata_failure(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_rclone_client: AsyncMock,
+) -> None:
+    """Verify orphaned .tar archive is deleted when metadata sidecar upload fails."""
+    from homeassistant.components.backup import BackupAgentError
+
+    from custom_components.rclone_backup.api import RcloneConnectionError
+
+    mock_config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    agents = await async_get_backup_agents(hass)
+    agent = agents[0]
+    backup = _make_backup("orphan123")
+    expected_tar = suggested_filename(backup)
+
+    async def _open_stream() -> AsyncIterator[bytes]:
+        async def _gen() -> AsyncIterator[bytes]:
+            yield b"tar-payload"
+
+        return _gen()
+
+    mock_rclone_client.async_upload_stream = AsyncMock(return_value=11)
+    mock_rclone_client.async_write_bytes = AsyncMock(
+        side_effect=RcloneConnectionError("502 on metadata")
+    )
+
+    with pytest.raises(BackupAgentError):
+        await agent.async_upload_backup(
+            open_stream=_open_stream,
+            backup=backup,
+            on_progress=lambda **_kw: None,
+        )
+
+    mock_rclone_client.async_delete.assert_awaited_once_with(expected_tar)
+    assert await hass.config_entries.async_unload(mock_config_entry.entry_id)

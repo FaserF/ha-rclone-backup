@@ -45,6 +45,21 @@
           "remote_name": "Rclone Remote Name (optional)",
           "verify_ssl": "Verify TLS Certificate"
         }
+      },
+      "hassio_confirm": {
+        "title": "NGINX Stream Gateway Discovered ({addon})",
+        "description": "Supervisor discovered the NGINX Stream Gateway at `{gateway_url}`. Configure your primary Rclone WebDAV/RC server below to link backups, folder sync, and central `rclone.conf` synchronization.",
+        "data": {
+          "name": "Name",
+          "url": "Server URL",
+          "username": "Username",
+          "password": "Password",
+          "backup_path": "Backup Directory Path",
+          "rc_enabled": "Enable Rclone RC Quota & Version API",
+          "rc_path": "Rclone RC Path Prefix",
+          "remote_name": "Rclone Remote Name (optional)",
+          "verify_ssl": "Verify TLS Certificate"
+        }
       }
     },
     "error": {
@@ -65,7 +80,21 @@
         "title": "Rclone Backup Options",
         "data": {
           "scan_interval": "Quota & Inventory Poll Interval (seconds)",
-          "low_space_threshold": "Low Free Space Warning Threshold (%)"
+          "low_space_threshold": "Low Free Space Warning Threshold (%)",
+          "folder_sync_enabled": "Enable Encrypted HA Folder Sync",
+          "local_sync_path": "Local Home Assistant Folder Path",
+          "remote_sync_path": "Remote Pool Subfolder Path",
+          "sync_direction": "Folder Sync Direction",
+          "client_encryption_enabled": "Enable Client-Side AES-GCM Encryption",
+          "encryption_password": "Client-Side Encryption Password",
+          "config_sync_enabled": "Enable Central rclone.conf Sync",
+          "config_sync_source": "Config Sync Source",
+          "config_sync_url": "Config Sync HTTPS/WebDAV URL (if source is URL)",
+          "config_sync_username": "Config Sync Username (optional)",
+          "config_sync_password": "Config Sync Password (optional)",
+          "config_target_path": "Local rclone.conf Target Path",
+          "stream_gateway_url": "NGINX Stream Gateway URL (auto-discovered)",
+          "stream_gateway_transcode": "Prefer Live Transcode (/transcode) for Video Media Source"
         }
       }
     }
@@ -82,6 +111,12 @@
     "button": {
       "refresh": {
         "name": "Refresh status"
+      },
+      "sync_folder": {
+        "name": "Sync folder now"
+      },
+      "sync_config": {
+        "name": "Sync rclone.conf now"
       }
     },
     "sensor": {
@@ -113,6 +148,33 @@
       },
       "backups_count": {
         "name": "Backups count"
+      },
+      "folder_sync_status": {
+        "name": "Folder sync status",
+        "state": {
+          "disabled": "Disabled",
+          "idle": "Idle",
+          "synced": "Synced",
+          "error": "Error"
+        }
+      },
+      "config_sync_status": {
+        "name": "Config sync status",
+        "state": {
+          "disabled": "Disabled",
+          "idle": "Idle",
+          "in_sync": "In sync",
+          "updated": "Updated",
+          "error": "Error"
+        }
+      },
+      "stream_gateway_status": {
+        "name": "NGINX stream gateway",
+        "state": {
+          "healthy": "Healthy",
+          "unreachable": "Unreachable",
+          "unconfigured": "Unconfigured"
+        }
       }
     }
   },

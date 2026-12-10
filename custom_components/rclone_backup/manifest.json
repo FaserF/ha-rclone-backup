@@ -9,8 +9,15 @@
     "@FaserF"
   ],
   "config_flow": true,
+  "after_dependencies": [
+    "hassio",
+    "media_source"
+  ],
   "dependencies": [
     "backup"
+  ],
+  "hassio": [
+    "rclone_backup"
   ],
   "documentation": "https://github.com/FaserF/ha-rclone-backup",
   "integration_type": "service",

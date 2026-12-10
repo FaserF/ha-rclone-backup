@@ -17,7 +17,10 @@ Home Assistant custom integration providing a native **Backup Agent** backed by 
   - `sensor.<name>_backups_total_size` and `backups_count`.
   - `binary_sensor.<name>_connection` and `low_storage_space` + `button.<name>_refresh_status`.
 - **Repairs & Diagnostics:** Automatic HA Repair issues for unreachable/auth failures and low remaining pool space, plus redacted diagnostics and `rclone_backup.refresh` service.
-- **Full Flow Coverage:** User config flow, reauthentication flow, reconfiguration flow, and options flow (`scan_interval`, `low_space_threshold`).
+- **Encrypted HA Folder Sync (`/media/rclone`):** Pure-Python bidirectional/scheduled sync between a local Home Assistant folder (`/media`, `/share`, or `/config`) and a dedicated subfolder on your WebDAV/Google Drive pool, with optional client-side AES-256-GCM encryption and filename obfuscation.
+- **Central `rclone.conf` Synchronization:** Pulls your `rclone.conf` from your primary server (e.g. Oracle VM via Rclone RC `/config/dump` or authenticated HTTPS/WebDAV URL), compares SHA-256 hashes, and writes atomically to `/share/rclone/rclone.conf`.
+- **NGINX Stream Gateway Auto-Discovery & Media Source:** Automatically discovers the `hassio-addons/nginx` Stream Gateway via Home Assistant Supervisor (`hassio`) and exposes `media-source://rclone_backup` for zero-copy streaming and optional live transcoding.
+- **Full Flow Coverage:** User config flow, Supervisor discovery flow, reauthentication flow, reconfiguration flow, and options flow (`scan_interval`, `low_space_threshold`, folder sync, config sync, stream gateway).
 
 ## Supported Targets
 
@@ -49,6 +52,29 @@ Copy `custom_components/rclone_backup` to `/config/custom_components/rclone_back
 | `rc_enabled` | `true` | Poll Rclone RC `/operations/about` and `/core/version`. |
 | `rc_path` | `/rc` | URL path prefix routed to Rclone RC. |
 | `verify_ssl` | `true` | Validate TLS certificates. |
+| `folder_sync_enabled` | `false` | Enable scheduled/bidirectional sync for a local HA folder. |
+| `local_sync_path` | `/media/rclone` | Local HA folder (`/media/...`, `/share/...`, `/config/...`). |
+| `remote_sync_path` | `/homeassistant/data` | Dedicated subfolder in the WebDAV pool for synced HA data. |
+| `sync_direction` | `bidirectional` | `bidirectional`, `upload_only`, or `download_only`. |
+| `client_encryption_enabled` | `false` | Encrypt files & filenames client-side with AES-256-GCM before upload. |
+| `config_sync_enabled` | `false` | Enable central `rclone.conf` synchronization from the main server. |
+| `config_sync_source` | `rc` | `rc` (Rclone RC `/config/dump`) or `url` (authenticated HTTPS/WebDAV URL). |
+| `config_target_path` | `/share/rclone/rclone.conf` | Target path in HA (shared with the NGINX add-on). |
+| `stream_gateway_url` | *(auto)* | Auto-discovered NGINX Stream Gateway URL (`http://<addon>:8097`). |
+
+## Encrypted Folder Mapping: Recommended Use Cases
+
+- **Camera & Frigate Recordings (`/media/rclone/cameras`):** Automatically back up and encrypt security snapshots or NVR clips off-site into a dedicated Google Drive pool folder.
+- **Persistent HA Packages, Dashboards & Secrets Archive (`/share/rclone`):** Keep versioned copies of custom Lovelace dashboards, Node-RED flows, or ESPHome configs encrypted in the cloud independent of full HA snapshots.
+- **Media Source & TTS Asset Sharing:** Sync audio announcements, custom sound effects, or media libraries into `/media/rclone` and play them directly via `media-source://rclone_backup` (or stream via the linked NGINX Stream Gateway).
+- **Zero-Trust Unencrypted Remotes:** Enable **Client-Side AES-GCM Encryption** when pointing to a standard WebDAV/Nextcloud/GDrive remote that does not already have an Rclone `crypt` layer.
+
+## Central `rclone.conf` Sync & NGINX Add-on Integration
+
+1. Enable **Central `rclone.conf` Sync** in **Settings -> Devices & Services -> Rclone Backup -> Configure** (defaults to pulling `/config/dump` from your primary Oracle VM Rclone RC API and writing `/share/rclone/rclone.conf`).
+2. Install/enable the **NGINX** add-on with `stream_gateway.enabled: true` and `rclone_config: /share/rclone/rclone.conf`.
+3. Supervisor Auto-Discovery automatically links the NGINX Stream Gateway (`:8097` and optional `/transcode`) to **Rclone Backup**, exposing `sensor.<name>_nginx_stream_gateway` and `media-source://rclone_backup`.
+4. Trigger manual syncs anytime via `button.<name>_sync_folder_now`, `button.<name>_sync_config_now`, or services `rclone_backup.sync_folder` and `rclone_backup.sync_config`.
 
 ## Data Updates & Retention
 

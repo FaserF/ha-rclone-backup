@@ -146,7 +146,5 @@ async def test_reauth_and_reconfigure_and_options(
         user_input={"scan_interval": 120, "low_space_threshold": 15},
     )
     assert opt_done["type"] is FlowResultType.CREATE_ENTRY
-    assert mock_config_entry.options == {
-        "scan_interval": 120,
-        "low_space_threshold": 15,
-    }
+    assert mock_config_entry.options["scan_interval"] == 120
+    assert mock_config_entry.options["low_space_threshold"] == 15

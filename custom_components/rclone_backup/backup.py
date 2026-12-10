@@ -91,8 +91,27 @@ class RcloneBackupAgent(BackupAgent):
             await self._coordinator.client.async_upload_stream(
                 tar_name, open_stream, on_progress=on_progress
             )
+        except RcloneError as err:
+            LOGGER.error("Failed to upload backup %s: %s", backup.backup_id, err)
+            raise BackupAgentError(
+                f"Failed to upload backup {backup.backup_id}: {err}"
+            ) from err
+
+        try:
             await self._coordinator.client.async_write_bytes(meta_name, meta_bytes)
         except RcloneError as err:
+            LOGGER.error(
+                "Failed to upload metadata %s for backup %s: %s; cleaning up archive",
+                meta_name,
+                backup.backup_id,
+                err,
+            )
+            try:
+                await self._coordinator.client.async_delete(tar_name)
+            except RcloneError as cleanup_err:
+                LOGGER.debug(
+                    "Could not remove orphaned archive %s: %s", tar_name, cleanup_err
+                )
             raise BackupAgentError(
                 f"Failed to upload backup {backup.backup_id}: {err}"
             ) from err

@@ -7,6 +7,7 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+import aiohttp
 from homeassistant.components.backup import AgentBackup
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL
@@ -15,14 +16,45 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import RcloneApiClient, RcloneAuthError, RcloneError
+from .config_sync import RcloneConfigSyncManager
 from .const import (
+    CONF_CLIENT_ENCRYPTION_ENABLED,
+    CONF_CONFIG_SYNC_ENABLED,
+    CONF_CONFIG_SYNC_PASSWORD,
+    CONF_CONFIG_SYNC_SOURCE,
+    CONF_CONFIG_SYNC_URL,
+    CONF_CONFIG_SYNC_USERNAME,
+    CONF_CONFIG_TARGET_PATH,
+    CONF_ENCRYPTION_PASSWORD,
+    CONF_FOLDER_SYNC_ENABLED,
+    CONF_LOCAL_SYNC_PATH,
     CONF_LOW_SPACE_THRESHOLD,
+    CONF_REMOTE_SYNC_PATH,
     CONF_SCAN_INTERVAL,
+    CONF_STREAM_GATEWAY_REMOTE,
+    CONF_STREAM_GATEWAY_TRANSCODE,
+    CONF_STREAM_GATEWAY_URL,
+    CONF_SYNC_DIRECTION,
+    DEFAULT_CLIENT_ENCRYPTION_ENABLED,
+    DEFAULT_CONFIG_SYNC_ENABLED,
+    DEFAULT_CONFIG_SYNC_SOURCE,
+    DEFAULT_CONFIG_SYNC_URL,
+    DEFAULT_CONFIG_TARGET_PATH,
+    DEFAULT_FOLDER_SYNC_ENABLED,
+    DEFAULT_LOCAL_SYNC_PATH,
     DEFAULT_LOW_SPACE_THRESHOLD,
+    DEFAULT_REMOTE_SYNC_PATH,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_SYNC_DIRECTION,
     DOMAIN,
 )
-from .models import RcloneStatusData
+from .folder_sync import RcloneFolderSyncManager
+from .models import (
+    ConfigSyncStatus,
+    FolderSyncStatus,
+    RcloneStatusData,
+    StreamGatewayStatus,
+)
 from .repairs import async_sync_repair_issues
 
 if TYPE_CHECKING:
@@ -59,6 +91,69 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
         self.client = client
         self._meta_cache: dict[str, tuple[AgentBackup, str, str]] = {}
         self._last_files: dict[str, int] = {}
+        opts = config_entry.options
+        data = config_entry.data
+        self.folder_sync = RcloneFolderSyncManager(
+            hass,
+            client,
+            enabled=bool(
+                opts.get(CONF_FOLDER_SYNC_ENABLED, DEFAULT_FOLDER_SYNC_ENABLED)
+            ),
+            local_path=str(opts.get(CONF_LOCAL_SYNC_PATH, DEFAULT_LOCAL_SYNC_PATH)),
+            remote_path=str(opts.get(CONF_REMOTE_SYNC_PATH, DEFAULT_REMOTE_SYNC_PATH)),
+            direction=str(opts.get(CONF_SYNC_DIRECTION, DEFAULT_SYNC_DIRECTION)),
+            encryption_enabled=bool(
+                opts.get(
+                    CONF_CLIENT_ENCRYPTION_ENABLED,
+                    DEFAULT_CLIENT_ENCRYPTION_ENABLED,
+                )
+            ),
+            encryption_password=str(opts.get(CONF_ENCRYPTION_PASSWORD, "")),
+        )
+        self.config_sync = RcloneConfigSyncManager(
+            hass,
+            client,
+            enabled=bool(
+                opts.get(CONF_CONFIG_SYNC_ENABLED, DEFAULT_CONFIG_SYNC_ENABLED)
+            ),
+            source=str(opts.get(CONF_CONFIG_SYNC_SOURCE, DEFAULT_CONFIG_SYNC_SOURCE)),
+            source_url=str(opts.get(CONF_CONFIG_SYNC_URL, DEFAULT_CONFIG_SYNC_URL)),
+            username=opts.get(CONF_CONFIG_SYNC_USERNAME) or None,
+            password=opts.get(CONF_CONFIG_SYNC_PASSWORD) or None,
+            target_path=str(
+                opts.get(CONF_CONFIG_TARGET_PATH, DEFAULT_CONFIG_TARGET_PATH)
+            ),
+        )
+        self._stream_gateway_url = str(
+            opts.get(CONF_STREAM_GATEWAY_URL, data.get(CONF_STREAM_GATEWAY_URL, ""))
+        ).strip()
+        self._stream_gateway_transcode = bool(
+            opts.get(
+                CONF_STREAM_GATEWAY_TRANSCODE,
+                data.get(CONF_STREAM_GATEWAY_TRANSCODE, False),
+            )
+        )
+        self._stream_gateway_remote = (
+            str(
+                opts.get(
+                    CONF_STREAM_GATEWAY_REMOTE,
+                    data.get(CONF_STREAM_GATEWAY_REMOTE, ""),
+                )
+            ).strip()
+            or None
+        )
+
+    async def async_sync_folder(self, *, force: bool = True) -> FolderSyncStatus:
+        """Trigger folder synchronization and refresh coordinator state."""
+        result = await self.folder_sync.async_sync(force=force)
+        await self.async_request_refresh()
+        return result
+
+    async def async_sync_config(self, *, force: bool = True) -> ConfigSyncStatus:
+        """Trigger central rclone.conf synchronization and refresh coordinator state."""
+        result = await self.config_sync.async_sync(force=force)
+        await self.async_request_refresh()
+        return result
 
     @property
     def low_space_threshold(self) -> int:
@@ -183,6 +278,20 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
             if quota.free_percent < self.low_space_threshold:
                 status_label = "low_space"
 
+        config_sync_status = await self.config_sync.async_sync(force=False)
+        folder_sync_status = await self.folder_sync.async_sync(force=False)
+        gateway_status = StreamGatewayStatus(
+            configured=bool(self._stream_gateway_url),
+            healthy=(
+                await self._async_check_stream_gateway(self._stream_gateway_url)
+                if self._stream_gateway_url
+                else False
+            ),
+            url=self._stream_gateway_url or None,
+            transcode_enabled=self._stream_gateway_transcode,
+            rclone_remote=self._stream_gateway_remote,
+        )
+
         status = RcloneStatusData(
             quota=quota,
             backups_count=len(backups),
@@ -192,6 +301,9 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
             rc_available=quota is not None,
             version=version,
             status=status_label,
+            folder_sync=folder_sync_status,
+            config_sync=config_sync_status,
+            stream_gateway=gateway_status,
         )
         async_sync_repair_issues(
             self.hass,
@@ -201,3 +313,13 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
             self.low_space_threshold,
         )
         return status
+
+    async def _async_check_stream_gateway(self, gateway_url: str) -> bool:
+        """Check health of a linked NGINX Stream Gateway `/health` endpoint."""
+        url = f"{gateway_url.rstrip('/')}/health"
+        try:
+            timeout = aiohttp.ClientTimeout(total=10)
+            async with self.client.session.get(url, timeout=timeout) as resp:
+                return resp.status == 200
+        except (aiohttp.ClientError, TimeoutError):
+            return False
