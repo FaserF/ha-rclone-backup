@@ -22,13 +22,10 @@
     "backup"
   ],
   "documentation": "https://github.com/FaserF/ha-rclone-backup",
-  "hassio": [
-    "rclone_backup"
-  ],
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/FaserF/ha-rclone-backup/issues",
   "quality_scale": "platinum",
   "requirements": [],
-  "version": "0.2.2"
+  "version": "0.2.3"
 }
