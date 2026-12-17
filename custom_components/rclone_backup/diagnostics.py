@@ -12,6 +12,16 @@ from homeassistant.core import HomeAssistant
 from .coordinator import RcloneConfigEntry
 
 TO_REDACT = {CONF_PASSWORD, CONF_USERNAME}
+ISSUE_KEYS_TO_REDACT = {
+    "token",
+    "password",
+    "username",
+    "url",
+    "host",
+    "ip",
+    "mac",
+    "email",
+}
 
 
 async def async_get_config_entry_diagnostics(

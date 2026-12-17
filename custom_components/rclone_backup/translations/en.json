@@ -94,7 +94,13 @@
           "config_sync_password": "Config Sync Password (optional)",
           "config_target_path": "Local rclone.conf Target Path",
           "stream_gateway_url": "NGINX Stream Gateway URL (auto-discovered)",
-          "stream_gateway_transcode": "Prefer Live Transcode (/transcode) for Video Media Source"
+          "stream_gateway_transcode": "Prefer Live Transcode (/transcode) for Video Media Source",
+          "panel_enabled": "Enable Cloud Drive Sidebar Panel",
+          "panel_title": "Sidebar Panel Title",
+          "panel_icon": "Sidebar Panel Icon",
+          "trash_enabled": "Move Deleted Files to Soft-Trash Folder",
+          "trash_path": "Soft-Trash Folder Path on Remote",
+          "supervisor_mount_name": "Auto-Reload HA Supervisor Network Storage Mount Name (optional)"
         }
       }
     }

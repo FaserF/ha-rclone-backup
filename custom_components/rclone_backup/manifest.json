@@ -1,6 +1,12 @@
 {
   "domain": "rclone_backup",
   "name": "Rclone Backup",
+  "after_dependencies": [
+    "frontend",
+    "hassio",
+    "http",
+    "media_source"
+  ],
   "categories": [
     "computers_network.nas_servers",
     "computers_network.cloud_developer_tools"
@@ -9,21 +15,20 @@
     "@FaserF"
   ],
   "config_flow": true,
-  "after_dependencies": [
-    "hassio",
-    "media_source"
+  "connectivity": [
+    "network"
   ],
   "dependencies": [
     "backup"
   ],
+  "documentation": "https://github.com/FaserF/ha-rclone-backup",
   "hassio": [
     "rclone_backup"
   ],
-  "documentation": "https://github.com/FaserF/ha-rclone-backup",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/FaserF/ha-rclone-backup/issues",
   "quality_scale": "platinum",
   "requirements": [],
-  "version": "0.1.2"
+  "version": "0.2.0"
 }

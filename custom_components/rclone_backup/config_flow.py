@@ -47,6 +47,9 @@ from .const import (
     CONF_FOLDER_SYNC_ENABLED,
     CONF_LOCAL_SYNC_PATH,
     CONF_LOW_SPACE_THRESHOLD,
+    CONF_PANEL_ENABLED,
+    CONF_PANEL_ICON,
+    CONF_PANEL_TITLE,
     CONF_RC_ENABLED,
     CONF_RC_PATH,
     CONF_REMOTE_NAME,
@@ -55,7 +58,10 @@ from .const import (
     CONF_STREAM_GATEWAY_REMOTE,
     CONF_STREAM_GATEWAY_TRANSCODE,
     CONF_STREAM_GATEWAY_URL,
+    CONF_SUPERVISOR_MOUNT_NAME,
     CONF_SYNC_DIRECTION,
+    CONF_TRASH_ENABLED,
+    CONF_TRASH_PATH,
     CONFIG_SOURCES,
     DEFAULT_BACKUP_PATH,
     DEFAULT_CLIENT_ENCRYPTION_ENABLED,
@@ -67,12 +73,18 @@ from .const import (
     DEFAULT_LOCAL_SYNC_PATH,
     DEFAULT_LOW_SPACE_THRESHOLD,
     DEFAULT_NAME,
+    DEFAULT_PANEL_ENABLED,
+    DEFAULT_PANEL_ICON,
+    DEFAULT_PANEL_TITLE,
     DEFAULT_RC_ENABLED,
     DEFAULT_RC_PATH,
     DEFAULT_REMOTE_NAME,
     DEFAULT_REMOTE_SYNC_PATH,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_SUPERVISOR_MOUNT_NAME,
     DEFAULT_SYNC_DIRECTION,
+    DEFAULT_TRASH_ENABLED,
+    DEFAULT_TRASH_PATH,
     DEFAULT_VERIFY_SSL,
     DOMAIN,
     SYNC_DIRECTIONS,
@@ -436,7 +448,9 @@ class RcloneBackupOptionsFlow(OptionsFlowWithReload):
                         CONF_ENCRYPTION_PASSWORD,
                         default=opts.get(CONF_ENCRYPTION_PASSWORD, ""),
                     ): selector.TextSelector(
-                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
                     ),
                     vol.Optional(
                         CONF_CONFIG_SYNC_ENABLED,
@@ -467,7 +481,9 @@ class RcloneBackupOptionsFlow(OptionsFlowWithReload):
                         CONF_CONFIG_SYNC_PASSWORD,
                         default=opts.get(CONF_CONFIG_SYNC_PASSWORD, ""),
                     ): selector.TextSelector(
-                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
                     ),
                     vol.Optional(
                         CONF_CONFIG_TARGET_PATH,
@@ -489,6 +505,32 @@ class RcloneBackupOptionsFlow(OptionsFlowWithReload):
                             data.get(CONF_STREAM_GATEWAY_TRANSCODE, False),
                         ),
                     ): bool,
+                    vol.Optional(
+                        CONF_PANEL_ENABLED,
+                        default=opts.get(CONF_PANEL_ENABLED, DEFAULT_PANEL_ENABLED),
+                    ): bool,
+                    vol.Optional(
+                        CONF_PANEL_TITLE,
+                        default=opts.get(CONF_PANEL_TITLE, DEFAULT_PANEL_TITLE),
+                    ): str,
+                    vol.Optional(
+                        CONF_PANEL_ICON,
+                        default=opts.get(CONF_PANEL_ICON, DEFAULT_PANEL_ICON),
+                    ): selector.IconSelector(),
+                    vol.Optional(
+                        CONF_TRASH_ENABLED,
+                        default=opts.get(CONF_TRASH_ENABLED, DEFAULT_TRASH_ENABLED),
+                    ): bool,
+                    vol.Optional(
+                        CONF_TRASH_PATH,
+                        default=opts.get(CONF_TRASH_PATH, DEFAULT_TRASH_PATH),
+                    ): str,
+                    vol.Optional(
+                        CONF_SUPERVISOR_MOUNT_NAME,
+                        default=opts.get(
+                            CONF_SUPERVISOR_MOUNT_NAME, DEFAULT_SUPERVISOR_MOUNT_NAME
+                        ),
+                    ): str,
                 }
             ),
         )

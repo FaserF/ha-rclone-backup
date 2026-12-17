@@ -24,9 +24,7 @@ SERVICE_ENTRY_SCHEMA = vol.Schema(
 )
 
 
-async def _run_on_targets(
-    hass: HomeAssistant, call: ServiceCall, action: str
-) -> None:
+async def _run_on_targets(hass: HomeAssistant, call: ServiceCall, action: str) -> None:
     coordinators = hass.data.get(DATA_COORDINATOR_MAP, {})
     target_id = call.data.get(ATTR_CONFIG_ENTRY_ID)
     if target_id:

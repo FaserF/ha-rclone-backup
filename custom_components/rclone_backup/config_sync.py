@@ -120,9 +120,7 @@ class RcloneConfigSyncManager:
             self.source_url, headers=headers, timeout=timeout
         ) as resp:
             if resp.status >= 400:
-                raise RcloneError(
-                    f"Config URL fetch failed with HTTP {resp.status}"
-                )
+                raise RcloneError(f"Config URL fetch failed with HTTP {resp.status}")
             return await resp.text()
 
     async def async_sync(self, *, force: bool = False) -> ConfigSyncStatus:
@@ -158,9 +156,7 @@ class RcloneConfigSyncManager:
             remotes_count = count_ini_sections(ini_text)
 
             if old_hash != new_hash:
-                await self.hass.async_add_executor_job(
-                    _write_atomic, target, payload
-                )
+                await self.hass.async_add_executor_job(_write_atomic, target, payload)
                 status_label = "updated"
                 LOGGER.info(
                     "Updated rclone.conf at %s (%s remotes)",

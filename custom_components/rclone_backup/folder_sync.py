@@ -118,9 +118,7 @@ class RcloneFolderSyncManager:
     ) -> dict[str, tuple[str, int, float]]:
         """Return {logical_rel_path: (remote_rel_path, size, mtime)}."""
         target_dir = (
-            f"{self.remote_path}/{prefix}".rstrip("/")
-            if prefix
-            else self.remote_path
+            f"{self.remote_path}/{prefix}".rstrip("/") if prefix else self.remote_path
         )
         entries = await webdav_list_dir_entries(self.client, target_dir)
         found: dict[str, tuple[str, int, float]] = {}

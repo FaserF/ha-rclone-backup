@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -13,7 +14,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import update_coordinator as _uc
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+UpdateFailedUnreachable: type[UpdateFailed] = getattr(
+    _uc, "UpdateFailedUnreachable", UpdateFailed
+)
 
 from .api import RcloneApiClient, RcloneAuthError, RcloneError
 from .config_sync import RcloneConfigSyncManager
@@ -34,6 +40,7 @@ from .const import (
     CONF_STREAM_GATEWAY_REMOTE,
     CONF_STREAM_GATEWAY_TRANSCODE,
     CONF_STREAM_GATEWAY_URL,
+    CONF_SUPERVISOR_MOUNT_NAME,
     CONF_SYNC_DIRECTION,
     DEFAULT_CLIENT_ENCRYPTION_ENABLED,
     DEFAULT_CONFIG_SYNC_ENABLED,
@@ -45,6 +52,7 @@ from .const import (
     DEFAULT_LOW_SPACE_THRESHOLD,
     DEFAULT_REMOTE_SYNC_PATH,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_SUPERVISOR_MOUNT_NAME,
     DEFAULT_SYNC_DIRECTION,
     DOMAIN,
 )
@@ -142,6 +150,9 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
             ).strip()
             or None
         )
+        self._supervisor_mount_name = str(
+            opts.get(CONF_SUPERVISOR_MOUNT_NAME, DEFAULT_SUPERVISOR_MOUNT_NAME)
+        ).strip()
 
     async def async_sync_folder(self, *, force: bool = True) -> FolderSyncStatus:
         """Trigger folder synchronization and refresh coordinator state."""
@@ -260,7 +271,7 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
                 self.low_space_threshold,
                 connection_error=str(err),
             )
-            raise UpdateFailed(
+            raise UpdateFailedUnreachable(
                 translation_domain=DOMAIN,
                 translation_key="connection_failed",
                 translation_placeholders={"error": str(err)},
@@ -280,6 +291,8 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
 
         config_sync_status = await self.config_sync.async_sync(force=False)
         folder_sync_status = await self.folder_sync.async_sync(force=False)
+        if self._supervisor_mount_name:
+            await self._async_ensure_supervisor_mount(self._supervisor_mount_name)
         gateway_status = StreamGatewayStatus(
             configured=bool(self._stream_gateway_url),
             healthy=(
@@ -323,3 +336,42 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
                 return resp.status == 200
         except (aiohttp.ClientError, TimeoutError):
             return False
+
+    async def _async_ensure_supervisor_mount(self, mount_name: str) -> None:
+        """Reload a Supervisor network mount when disconnected after reboot."""
+        token = os.environ.get("SUPERVISOR_TOKEN", "").strip()
+        if not token:
+            return
+        headers = {"Authorization": f"Bearer {token}"}
+        timeout = aiohttp.ClientTimeout(total=15)
+        try:
+            async with self.client.session.get(
+                "http://supervisor/mounts", headers=headers, timeout=timeout
+            ) as resp:
+                if resp.status != 200:
+                    return
+                payload = await resp.json()
+            mounts = payload.get("data", {}).get("mounts", [])
+            target = next((m for m in mounts if m.get("name") == mount_name), None)
+            if target is None:
+                return
+            if target.get("state") in ("active", "mounted"):
+                return
+            LOGGER.info(
+                "Supervisor mount '%s' state is '%s'; triggering reload",
+                mount_name,
+                target.get("state"),
+            )
+            async with self.client.session.post(
+                f"http://supervisor/mounts/{mount_name}/reload",
+                headers=headers,
+                timeout=timeout,
+            ) as rel_resp:
+                if rel_resp.status >= 400:
+                    LOGGER.warning(
+                        "Supervisor mount '%s' reload returned HTTP %s",
+                        mount_name,
+                        rel_resp.status,
+                    )
+        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+            LOGGER.debug("Supervisor mount check failed for '%s': %s", mount_name, exc)

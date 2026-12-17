@@ -85,7 +85,9 @@ class RcloneMediaSource(MediaSource):
                     coord.config_entry.data.get(CONF_STREAM_GATEWAY_TRANSCODE, False),
                 )
             )
-            prefix = "transcode" if transcode and mime.startswith("video/") else "stream"
+            prefix = (
+                "transcode" if transcode and mime.startswith("video/") else "stream"
+            )
             url = f"{gateway_url.rstrip('/')}/{prefix}/{quote(rel_path, safe='/')}"
             return PlayMedia(url=url, mime_type=mime)
 
@@ -99,9 +101,7 @@ class RcloneMediaSource(MediaSource):
             return PlayMedia(url=f"/media/local/{rel_path}", mime_type=mime)
         raise Unresolvable(f"No stream gateway or local file available for {rel_path}")
 
-    async def async_browse_media(
-        self, item: MediaSourceItem
-    ) -> BrowseMediaSource:
+    async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:
         """Browse configured Rclone entries and their synced local folders."""
         coordinators = self._get_coordinators()
         identifier = item.identifier or ""
@@ -151,12 +151,12 @@ class RcloneMediaSource(MediaSource):
             )
 
         entries = await self.hass.async_add_executor_job(_list_dir)
-        children: list[BrowseMediaSource] = []
+        dir_children: list[BrowseMediaSource] = []
         for name, is_dir in entries:
             child_rel = f"{subpath}/{name}".lstrip("/")
             child_id = f"{entry_id}/{child_rel}"
             if is_dir:
-                children.append(
+                dir_children.append(
                     BrowseMediaSource(
                         domain=DOMAIN,
                         identifier=child_id,
@@ -169,7 +169,7 @@ class RcloneMediaSource(MediaSource):
                 )
             else:
                 mime, mclass = _guess_media_type(name)
-                children.append(
+                dir_children.append(
                     BrowseMediaSource(
                         domain=DOMAIN,
                         identifier=child_id,
@@ -189,5 +189,5 @@ class RcloneMediaSource(MediaSource):
             title=Path(subpath).name if subpath else coord.config_entry.title,
             can_play=False,
             can_expand=True,
-            children=children,
+            children=dir_children,
         )

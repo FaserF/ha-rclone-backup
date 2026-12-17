@@ -42,6 +42,14 @@ CONF_STREAM_GATEWAY_TRANSCODE: Final = "stream_gateway_transcode"
 CONF_STREAM_GATEWAY_REMOTE: Final = "stream_gateway_remote"
 CONF_ADDON_SLUG: Final = "addon_slug"
 
+# Cloud Drive Web UI panel, trash & Supervisor mount constants
+CONF_PANEL_ENABLED: Final = "panel_enabled"
+CONF_PANEL_TITLE: Final = "panel_title"
+CONF_PANEL_ICON: Final = "panel_icon"
+CONF_TRASH_ENABLED: Final = "trash_enabled"
+CONF_TRASH_PATH: Final = "trash_path"
+CONF_SUPERVISOR_MOUNT_NAME: Final = "supervisor_mount_name"
+
 DEFAULT_NAME: Final = "Rclone Backup"
 DEFAULT_BACKUP_PATH: Final = "/backups/homeassistant"
 DEFAULT_RC_ENABLED: Final = True
@@ -61,6 +69,17 @@ DEFAULT_CONFIG_SYNC_ENABLED: Final = False
 DEFAULT_CONFIG_SYNC_SOURCE: Final = "rc"
 DEFAULT_CONFIG_SYNC_URL: Final = ""
 DEFAULT_CONFIG_TARGET_PATH: Final = "/share/rclone/rclone.conf"
+
+DEFAULT_PANEL_ENABLED: Final = True
+DEFAULT_PANEL_TITLE: Final = "Cloud Drive"
+DEFAULT_PANEL_ICON: Final = "mdi:google-drive"
+DEFAULT_TRASH_ENABLED: Final = True
+DEFAULT_TRASH_PATH: Final = "/.trash"
+DEFAULT_SUPERVISOR_MOUNT_NAME: Final = ""
+
+PANEL_URL_PATH: Final = "rclone-drive"
+STATIC_URL_PATH: Final = "/rclone_backup_static"
+PANEL_STATIC_VERSION: Final = "0.2.0"
 
 SYNC_DIRECTION_BIDIRECTIONAL: Final = "bidirectional"
 SYNC_DIRECTION_UPLOAD: Final = "upload_only"
@@ -87,3 +106,6 @@ DATA_BACKUP_AGENT_LISTENERS: HassKey[list[Callable[[], None]]] = HassKey(
 DATA_COORDINATOR_MAP: HassKey[dict[str, RcloneBackupCoordinator]] = HassKey(
     f"{DOMAIN}.coordinators"
 )
+DATA_HTTP_REGISTERED: HassKey[bool] = HassKey(f"{DOMAIN}.http_registered")
+DATA_PANEL_REGISTERED: HassKey[bool] = HassKey(f"{DOMAIN}.panel_registered")
+DATA_STATIC_REGISTERED: HassKey[bool] = HassKey(f"{DOMAIN}.static_registered")

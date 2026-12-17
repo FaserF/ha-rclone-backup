@@ -85,4 +85,6 @@ async def test_folder_sync_encrypted_upload_and_download(
 
     expected_remote = f"/homeassistant/data/{encrypt_relative_path('note.txt')}"
     assert expected_remote in uploaded
-    assert decrypt_bytes(uploaded[expected_remote], "vault-pass") == b"local-secret-note"
+    assert (
+        decrypt_bytes(uploaded[expected_remote], "vault-pass") == b"local-secret-note"
+    )

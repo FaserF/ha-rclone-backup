@@ -35,6 +35,8 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import RcloneBackupCoordinator, RcloneConfigEntry
+from .http_views import async_register_http_views
+from .panel import async_sync_panel
 from .repairs import async_clear_repair_issues
 from .services import (
     SERVICE_REFRESH,
@@ -85,6 +87,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bo
     coordinators[entry.entry_id] = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_register_http_views(hass)
+    await async_sync_panel(hass)
     async_notify_backup_listeners(hass)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     entry.async_create_background_task(
@@ -104,6 +108,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> b
         if coordinator is not None:
             await coordinator.client.async_close()
         async_clear_repair_issues(hass, entry.entry_id)
+        await async_sync_panel(hass)
         async_notify_backup_listeners(hass)
         if not coordinators:
             for svc in (SERVICE_REFRESH, SERVICE_SYNC_FOLDER, SERVICE_SYNC_CONFIG):

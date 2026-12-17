@@ -82,6 +82,13 @@ Copy `custom_components/rclone_backup` to `/config/custom_components/rclone_back
 - Low-space repair issue triggers below `10%` free pool space (configurable: `0–50%`, `0` disables).
 - Backup retention is managed directly by Home Assistant's built-in Backup Scheduler.
 
+## Cloud Drive Web UI & Soft-Trash
+
+- **Native Sidebar Panel (`Cloud Drive`)**: Enabled by default (`panel_enabled: true`, `panel_title`, `panel_icon` configurable via Integration Options) for Home Assistant administrators (`require_admin=True`).
+- **Full Remote Browser**: Browse folders and files across the entire configured remote, search recursively (Rclone RC with WebDAV fallback), upload via file picker or drag-and-drop, create folders, rename/move items, multi-select bulk download/delete, and preview images, PDFs, videos, audio, and text/code inline via short-lived signed URLs.
+- **Soft-Trash & `backup_path` Guard**: Deleted items move to `trash_path` (`/.trash` by default when `trash_enabled: true`) with `.meta/<id>.json` restore metadata so they can be restored or permanently purged later. Deleting or moving items inside `backup_path` requires explicit confirmation in the UI/API.
+- **Supervisor Network Storage Auto-Reload**: Set `supervisor_mount_name` in Integration Options to automatically reload an HA Supervisor CIFS/NFS network storage mount (e.g. a mount backed by an external FUSE/SMB bridge) on Home Assistant startup when available.
+
 ## Troubleshooting
 
 - **Auth failure (`invalid_auth`):** Reauthenticate cleanly via the Repair / Integration Reauth flow.

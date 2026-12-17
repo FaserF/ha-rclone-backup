@@ -13,16 +13,19 @@ from urllib.parse import quote
 
 import aiohttp
 from homeassistant.components.backup import OnProgressCallback
-from homeassistant.helpers.aiohttp_client import ChunkAsyncStreamIterator
 
 from .const import (
     REQUEST_TIMEOUT_SECONDS,
     RETRYABLE_HTTP_STATUSES,
     UPLOAD_MAX_ATTEMPTS,
-    UPLOAD_SOCK_READ_SECONDS,
-    UPLOAD_TIMEOUT_SECONDS,
 )
+from .exceptions import RcloneAuthError as RcloneAuthError
+from .exceptions import RcloneConnectionError as RcloneConnectionError
+from .exceptions import RcloneError as RcloneError
+from .exceptions import RcloneNotFoundError as RcloneNotFoundError
+from .exceptions import ResponseStreamIterator as ResponseStreamIterator
 from .models import RcloneQuotaData
+from .webdav_stream import async_open_url_stream, async_put_stream
 from .webdav_xml import (
     parse_propfind_files,
     to_int_or_none,
@@ -36,50 +39,6 @@ _RETRYABLE_CONNECT_ERRORS = (
     ssl.SSLError,
     TimeoutError,
 )
-
-
-class RcloneError(Exception):
-    """Base error for Rclone Backup client operations."""
-
-
-class RcloneAuthError(RcloneError):
-    """Authentication or authorization error (401/403)."""
-
-
-class RcloneConnectionError(RcloneError):
-    """Network, TLS, or upstream availability error."""
-
-
-class RcloneNotFoundError(RcloneError):
-    """Target file or collection was not found (404)."""
-
-
-class _ResponseStreamIterator(AsyncIterator[bytes]):
-    """Async iterator wrapping an open aiohttp response stream."""
-
-    def __init__(self, response: aiohttp.ClientResponse) -> None:
-        self._response = response
-        self._chunk_iter = ChunkAsyncStreamIterator(response.content)
-        self._closed = False
-
-    def __aiter__(self) -> _ResponseStreamIterator:
-        return self
-
-    async def __anext__(self) -> bytes:
-        try:
-            return await self._chunk_iter.__anext__()
-        except StopAsyncIteration:
-            self.close()
-            raise
-        except Exception:
-            self.close()
-            raise
-
-    def close(self) -> None:
-        """Release underlying HTTP response when iteration stops."""
-        if not self._closed:
-            self._closed = True
-            self._response.release()
 
 
 def _normalize_subpath(path: str) -> str:
@@ -166,6 +125,15 @@ class RcloneApiClient:
         """Return normalized backup directory path."""
         return self._backup_path
 
+    @property
+    def rc_enabled(self) -> bool:
+        """Return whether Rclone RC API is enabled."""
+        return self._rc_enabled
+
+    async def async_resolve_rc_fs(self) -> str | None:
+        """Return the configured or discovered Rclone RC filesystem name."""
+        return await self._resolve_rc_fs()
+
     def _webdav_url(self, filename: str | None = None) -> str:
         base_dir = (
             "" if self._backup_path == "/" else quote(self._backup_path, safe="/")
@@ -193,7 +161,14 @@ class RcloneApiClient:
         req_headers = dict(headers) if headers else {}
         if self._auth_header:
             req_headers.setdefault("Authorization", self._auth_header)
-        idempotent = method.upper() in ("GET", "HEAD", "PROPFIND", "PUT", "DELETE", "MKCOL")
+        idempotent = method.upper() in (
+            "GET",
+            "HEAD",
+            "PROPFIND",
+            "PUT",
+            "DELETE",
+            "MKCOL",
+        )
         max_attempts = UPLOAD_MAX_ATTEMPTS if idempotent else 2
         for attempt in range(max_attempts):
             try:
@@ -423,6 +398,29 @@ class RcloneApiClient:
         if status not in (200, 201, 204):
             raise RcloneConnectionError(f"PUT {filename} failed with HTTP {status}")
 
+    async def _async_put_stream(
+        self,
+        url: str,
+        label: str,
+        open_stream: Callable[[], Coroutine[Any, Any, AsyncIterator[bytes]]],
+        *,
+        on_progress: OnProgressCallback | None = None,
+        content_type: str = "application/octet-stream",
+        max_attempts: int = UPLOAD_MAX_ATTEMPTS,
+    ) -> int:
+        """Stream bytes to a WebDAV PUT URL with progress reporting."""
+        return await async_put_stream(
+            self._active_session,
+            self._try_activate_ipv4_fallback,
+            self._auth_header,
+            url,
+            label,
+            open_stream,
+            on_progress=on_progress,
+            content_type=content_type,
+            max_attempts=max_attempts,
+        )
+
     async def async_upload_stream(
         self,
         filename: str,
@@ -430,125 +428,71 @@ class RcloneApiClient:
         on_progress: OnProgressCallback | None = None,
     ) -> int:
         """Stream backup archive bytes directly to WebDAV PUT with progress reporting."""
-        url = self._webdav_url(filename)
-        uploaded = 0
-
-        async def _chunk_generator() -> AsyncIterator[bytes]:
-            nonlocal uploaded
-            stream = await open_stream()
-            async for chunk in stream:
-                if not chunk:
-                    continue
-                uploaded += len(chunk)
-                if on_progress is not None:
-                    on_progress(bytes_uploaded=uploaded)
-                yield chunk
-
-        timeout = aiohttp.ClientTimeout(
-            total=UPLOAD_TIMEOUT_SECONDS,
-            sock_connect=30,
-            sock_read=UPLOAD_SOCK_READ_SECONDS,
+        return await self._async_put_stream(
+            self._webdav_url(filename),
+            filename,
+            open_stream,
+            on_progress=on_progress,
         )
-        put_headers = {"Content-Type": "application/octet-stream"}
-        if self._auth_header:
-            put_headers["Authorization"] = self._auth_header
-        for attempt in range(UPLOAD_MAX_ATTEMPTS):
-            uploaded = 0
-            try:
-                async with self._active_session().put(
-                    url,
-                    data=_chunk_generator(),
-                    headers=put_headers,
-                    timeout=timeout,
-                ) as resp:
-                    if resp.status in (401, 403):
-                        raise RcloneAuthError(
-                            f"Authentication failed ({resp.status}) uploading {filename}"
-                        )
-                    if resp.status not in (200, 201, 204):
-                        text = await resp.text()
-                        if (
-                            resp.status in RETRYABLE_HTTP_STATUSES
-                            and attempt + 1 < UPLOAD_MAX_ATTEMPTS
-                        ):
-                            LOGGER.warning(
-                                "Transient HTTP %s uploading %s (attempt %s/%s); retrying",
-                                resp.status,
-                                filename,
-                                attempt + 1,
-                                UPLOAD_MAX_ATTEMPTS,
-                            )
-                            await asyncio.sleep(2 * (attempt + 1))
-                            continue
-                        raise RcloneConnectionError(
-                            f"WebDAV PUT {filename} failed ({resp.status}): {text[:200]}"
-                        )
-                    return uploaded
-            except RcloneAuthError:
-                raise
-            except RcloneConnectionError:
-                raise
-            except (aiohttp.ClientError, TimeoutError) as exc:
-                if (
-                    attempt == 0
-                    and uploaded == 0
-                    and self._try_activate_ipv4_fallback(exc)
-                ):
-                    continue
-                if attempt + 1 < UPLOAD_MAX_ATTEMPTS:
-                    LOGGER.warning(
-                        "Upload stream interrupted for %s at %s bytes (attempt %s/%s): %s",
-                        filename,
-                        uploaded,
-                        attempt + 1,
-                        UPLOAD_MAX_ATTEMPTS,
-                        exc,
-                    )
-                    await asyncio.sleep(2 * (attempt + 1))
-                    continue
-                raise RcloneConnectionError(
-                    f"Upload stream failed for {filename}: {exc}"
-                ) from exc
-        return uploaded
+
+    async def async_upload_path_stream(
+        self,
+        remote_full_path: str,
+        open_stream: Callable[[], Coroutine[Any, Any, AsyncIterator[bytes]]],
+        *,
+        content_type: str = "application/octet-stream",
+        max_attempts: int = 1,
+    ) -> int:
+        """Stream bytes to an arbitrary normalized WebDAV path."""
+        clean = _normalize_subpath(remote_full_path)
+        url = f"{self._base_url}{quote(clean, safe='/')}"
+        return await self._async_put_stream(
+            url,
+            clean,
+            open_stream,
+            content_type=content_type,
+            max_attempts=max_attempts,
+        )
+
+    async def _async_open_url_stream(
+        self,
+        url: str,
+        label: str,
+        *,
+        range_header: str | None = None,
+        if_range: str | None = None,
+    ) -> tuple[int, dict[str, str], ResponseStreamIterator]:
+        """Open a streamed GET response for an arbitrary WebDAV URL."""
+        return await async_open_url_stream(
+            self._active_session,
+            self._try_activate_ipv4_fallback,
+            self._auth_header,
+            url,
+            label,
+            range_header=range_header,
+            if_range=if_range,
+        )
 
     async def async_open_download_stream(self, filename: str) -> AsyncIterator[bytes]:
         """Open a streamed GET response and return an AsyncIterator[bytes]."""
-        url = self._webdav_url(filename)
-        timeout = aiohttp.ClientTimeout(
-            total=UPLOAD_TIMEOUT_SECONDS, sock_connect=30, sock_read=300
+        _, _, iterator = await self._async_open_url_stream(
+            self._webdav_url(filename), filename
         )
-        get_headers = (
-            {"Authorization": self._auth_header} if self._auth_header else None
-        )
-        resp: aiohttp.ClientResponse | None = None
-        for attempt in range(2):
-            try:
-                resp = await self._active_session().get(
-                    url, headers=get_headers, timeout=timeout
-                )
-                break
-            except (aiohttp.ClientError, TimeoutError) as exc:
-                if attempt == 0 and self._try_activate_ipv4_fallback(exc):
-                    continue
-                raise RcloneConnectionError(
-                    f"Download stream failed for {filename}: {exc}"
-                ) from exc
-        assert resp is not None
+        return iterator
 
-        if resp.status in (401, 403):
-            resp.release()
-            raise RcloneAuthError(
-                f"Authentication failed ({resp.status}) downloading {filename}"
-            )
-        if resp.status == 404:
-            resp.release()
-            raise RcloneNotFoundError(f"Remote file not found: {filename}")
-        if resp.status >= 400:
-            resp.release()
-            raise RcloneConnectionError(
-                f"WebDAV GET {filename} failed with HTTP {resp.status}"
-            )
-        return _ResponseStreamIterator(resp)
+    async def async_open_path_stream(
+        self,
+        remote_full_path: str,
+        *,
+        range_header: str | None = None,
+        if_range: str | None = None,
+    ) -> tuple[int, dict[str, str], ResponseStreamIterator]:
+        """Open a streamed GET response for an arbitrary normalized WebDAV path."""
+        clean = _normalize_subpath(remote_full_path)
+        url = f"{self._base_url}{quote(clean, safe='/')}"
+        return await self._async_open_url_stream(
+            url, clean, range_header=range_header, if_range=if_range
+        )
 
     async def async_delete(self, filename: str) -> None:
         """Delete a file from the backup folder via WebDAV DELETE."""
@@ -559,17 +503,24 @@ class RcloneApiClient:
         if status not in (200, 202, 204):
             raise RcloneConnectionError(f"DELETE {filename} failed with HTTP {status}")
 
-
     @property
     def session(self) -> aiohttp.ClientSession:
         """Return active aiohttp client session."""
         return self._active_session()
 
     async def async_request_raw(
-        self, method: str, url: str, *, headers: dict[str, str] | None = None, data: bytes | None = None, json_body: dict[str, Any] | None = None
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: dict[str, str] | None = None,
+        data: bytes | None = None,
+        json_body: dict[str, Any] | None = None,
     ) -> tuple[int, dict[str, str], bytes]:
         """Perform an authenticated HTTP request using the client's retry logic."""
-        return await self._request(method, url, headers=headers, data=data, json_body=json_body)
+        return await self._request(
+            method, url, headers=headers, data=data, json_body=json_body
+        )
 
     async def async_rc_post(
         self, endpoint: str, json_body: dict[str, Any] | None = None

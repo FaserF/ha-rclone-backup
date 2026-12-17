@@ -94,7 +94,13 @@
           "config_sync_password": "Config-Sync Passwort (optional)",
           "config_target_path": "Lokaler Zielpfad für rclone.conf",
           "stream_gateway_url": "NGINX Stream Gateway URL (automatisch erkannt)",
-          "stream_gateway_transcode": "Live-Transcoding (/transcode) für Video-Media-Source bevorzugen"
+          "stream_gateway_transcode": "Live-Transcoding (/transcode) für Video-Media-Source bevorzugen",
+          "panel_enabled": "Cloud-Drive-Seitenleiste aktivieren",
+          "panel_title": "Titel der Seitenleiste",
+          "panel_icon": "Symbol der Seitenleiste",
+          "trash_enabled": "Gelöschte Dateien zunächst in Papierkorb verschieben",
+          "trash_path": "Pfad des Papierkorb-Ordners auf der Cloud",
+          "supervisor_mount_name": "HA Supervisor Network-Storage-Mount automatisch neu laden (optional)"
         }
       }
     }

@@ -69,10 +69,9 @@ def parse_propfind_entries(
             target_norm == "/" and clean_path == "/"
         ):
             continue
-        is_dir = (
-            resp_el.find(".//{DAV:}resourcetype/{DAV:}collection") is not None
-            or parsed_path.endswith("/")
-        )
+        is_dir = resp_el.find(
+            ".//{DAV:}resourcetype/{DAV:}collection"
+        ) is not None or parsed_path.endswith("/")
         name = posixpath.basename(clean_path)
         if not name:
             continue
