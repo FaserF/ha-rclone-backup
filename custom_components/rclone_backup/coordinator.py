@@ -17,10 +17,6 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import update_coordinator as _uc
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-UpdateFailedUnreachable: type[UpdateFailed] = getattr(
-    _uc, "UpdateFailedUnreachable", UpdateFailed
-)
-
 from .api import RcloneApiClient, RcloneAuthError, RcloneError
 from .config_sync import RcloneConfigSyncManager
 from .const import (
@@ -64,6 +60,10 @@ from .models import (
     StreamGatewayStatus,
 )
 from .repairs import async_sync_repair_issues
+
+UpdateFailedUnreachable: type[UpdateFailed] = getattr(
+    _uc, "UpdateFailedUnreachable", UpdateFailed
+)
 
 if TYPE_CHECKING:
     type RcloneConfigEntry = ConfigEntry[RcloneBackupCoordinator]
