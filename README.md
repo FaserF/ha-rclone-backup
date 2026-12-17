@@ -123,9 +123,9 @@ Copy `custom_components/rclone_backup` to `/config/custom_components/rclone_back
 ### Home Assistant Marketplace (fka HACS) (Recommended)
 
 1. Open **Home Assistant Marketplace** (or **HACS**) in Home Assistant.
-2. Search for **ha-rclone-backup** (or add `https://github.com/FaserF/ha-rclone-backup` as a custom repository).
+2. Search for **repo** (or add `https://github.com/FaserF/ha-rclone-backup` as a custom repository).
 3. Download the integration and restart Home Assistant.
-4. Add the integration via **Settings → Devices & Services → Add Integration** (`ha-rclone-backup`).
+4. Add the integration via **Settings → Devices & Services → Add Integration** (`repo`).
 
 <!-- ha-marketplace:exclude-end -->
 <!-- readme:install-end -->
