@@ -60,18 +60,29 @@
           "remote_name": "Rclone Remote-Name (optional)",
           "verify_ssl": "TLS-Zertifikat prüfen"
         }
+      },
+      "privacy": {
+        "title": "Datenverarbeitung & Datenschutz",
+        "description": "**{integration_name}** — Transparenz-Übersicht:\n\n- **Verarbeitete Daten:** {data_scope}\n- **Ziel:** {destination}\n- **Aktualisierung:** {frequency}\n- **Lokale Speicherung:** {storage}",
+        "data": {
+          "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie"
+        }
       }
     },
     "error": {
       "cannot_connect": "Verbindung zum Rclone-Endpunkt fehlgeschlagen",
       "invalid_auth": "Ungültiger Benutzername oder Passwort",
-      "unknown": "Unerwarteter Fehler"
+      "unknown": "Unerwarteter Fehler",
+      "privacy_required": "Bitte bestätige den Datenschutzhinweis, um fortzufahren."
     },
     "abort": {
       "already_configured": "Dieser Rclone-Endpunkt und Pfad sind bereits konfiguriert",
       "reauth_successful": "Erneute Authentifizierung erfolgreich",
       "reconfigure_successful": "Neukonfiguration erfolgreich",
       "unique_id_mismatch": "Ziel-URL und Backup-Pfad müssen zum bestehenden Eintrag passen"
+    },
+    "progress": {
+      "connecting": "Verbindung wird hergestellt und Konfiguration wird geprüft..."
     }
   },
   "options": {

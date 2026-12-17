@@ -60,18 +60,29 @@
           "remote_name": "Rclone Remote Name (optional)",
           "verify_ssl": "Verify TLS Certificate"
         }
+      },
+      "privacy": {
+        "title": "Data Processing & Privacy",
+        "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}",
+        "data": {
+          "privacy_accepted": "I understand and accept this data processing"
+        }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect to the Rclone endpoint",
       "invalid_auth": "Invalid username or password",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "privacy_required": "Please confirm the data processing notice to continue."
     },
     "abort": {
       "already_configured": "This Rclone endpoint and path are already configured",
       "reauth_successful": "Reauthentication succeeded",
       "reconfigure_successful": "Reconfiguration succeeded",
       "unique_id_mismatch": "The target endpoint URL and backup path must match the existing entry"
+    },
+    "progress": {
+      "connecting": "Connecting and validating configuration..."
     }
   },
   "options": {
