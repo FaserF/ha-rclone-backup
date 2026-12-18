@@ -19,7 +19,9 @@
     "network"
   ],
   "dependencies": [
-    "backup"
+    "backup",
+    "http",
+    "panel_custom"
   ],
   "documentation": "https://github.com/FaserF/ha-rclone-backup",
   "integration_type": "service",

@@ -39,6 +39,7 @@ from .http_views import async_register_http_views
 from .panel import async_sync_panel
 from .repairs import async_clear_repair_issues
 from .services import (
+from .frontend import async_setup_frontend
     SERVICE_REFRESH,
     SERVICE_SYNC_CONFIG,
     SERVICE_SYNC_FOLDER,
@@ -96,6 +97,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bo
         coordinator.async_refresh(),
         f"{DOMAIN}_first_refresh_{entry.entry_id}",
     )
+    show_sidebar = bool(entry.options.get('show_in_sidebar', False))
+    entry.async_on_unload(await async_setup_frontend(hass, show_in_sidebar=show_sidebar))
     return True
 
 

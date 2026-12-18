@@ -5,7 +5,7 @@ import {
   renderSearchFilterBar,
   renderSegmentedControl,
   renderStatusPill,
-} from "../../shared/ha-ui";
+} from "@faserf/ha-ui";
 
 export interface DriveEntry {
   entry_id: string;
