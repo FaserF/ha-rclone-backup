@@ -39,12 +39,12 @@ from .http_views import async_register_http_views
 from .panel import async_sync_panel
 from .repairs import async_clear_repair_issues
 from .services import (
-from .frontend import async_setup_frontend
     SERVICE_REFRESH,
     SERVICE_SYNC_CONFIG,
     SERVICE_SYNC_FOLDER,
     async_setup_services,
 )
+from .frontend import async_setup_frontend
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
