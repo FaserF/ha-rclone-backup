@@ -2,3 +2,24 @@ type: ha-integration
 frontend:
   enabled: true
   mode: ha-panel
+deprecated: false
+ha_integration:
+  domain: rclone_backup
+pages:
+  enabled: true
+sponsors:
+  enabled: true
+  github: FaserF
+  paypal: FaserF
+readme:
+  managed: true
+  owner: FaserF
+  repo_name: ha-rclone-backup
+  title: Rclone Backup
+  tagline: Home Assistant Rclone WebDAV & RC Backup Agent + Storage Quota Sensors
+  docs_url: https://faserf.github.io/ha-rclone-backup/
+  banner:
+    mode: capsule
+  quick_links: true
+  show_support: true
+  show_agent_commands: true
