@@ -59,19 +59,6 @@ Home Assistant custom integration providing a native **Backup Agent** backed by 
 - Generic WebDAV servers (disable **Enable Rclone RC Quota & Version API** during setup to skip RC quota polling).
 
 <!-- ha-marketplace:exclude-start -->
-## Installation
-
-### Home Assistant Marketplace (fka HACS) (Custom Repository)
-
-1. Add `https://github.com/FaserF/ha-rclone-backup` as a custom integration repository in Home Assistant Marketplace (fka HACS).
-2. Install **Rclone Backup** and restart Home Assistant.
-3. Add **Rclone Backup** under **Settings -> Devices & Services -> Add Integration**.
-
-### Manual
-
-Copy `custom_components/rclone_backup` to `/config/custom_components/rclone_backup` and restart Home Assistant.
-<!-- ha-marketplace:exclude-end -->
-
 ## Configuration Parameters
 
 | Parameter | Default | Description |
