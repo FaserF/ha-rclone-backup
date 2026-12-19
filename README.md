@@ -1,25 +1,41 @@
 <!-- readme:header-start -->
-# ha-rclone-backup
+<!-- ha-marketplace:exclude-start -->
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=03a9f4&height=200&section=header&text=Rclone%20Backup&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=Home%20Assistant%20Rclone%20WebDAV%20%26%20RC%20Backup%20Agent%20%2B%20Storage%20Quota%20Sensors&descAlignY=68&descSize=18" alt="Rclone Backup Banner" width="100%">
+</p>
+<!-- ha-marketplace:exclude-end -->
+
+# Rclone Backup
 
 <!-- ha-marketplace:exclude-start -->
 [![CI](https://github.com/FaserF/ha-rclone-backup/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-rclone-backup/actions/workflows/ci.yml)
+[![Downloads (Current release)](https://img.shields.io/github/downloads/FaserF/ha-rclone-backup/latest/rclone_backup.zip?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/FaserF/ha-rclone-backup/releases)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-rclone-backup?style=flat-square)](https://github.com/FaserF/ha-rclone-backup/releases)
 [![License](https://img.shields.io/github/license/FaserF/ha-rclone-backup.svg?style=flat-square)](LICENSE)
-[![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
+[![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-rclone-backup&category=integration)
+[![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=rclone_backup)
+[![Documentation](https://img.shields.io/badge/docs-Astro_Starlight-blue.svg?style=flat-square)](https://faserf.github.io/ha-rclone-backup/)
 <!-- ha-marketplace:exclude-end -->
+
+Home Assistant Rclone WebDAV & RC Backup Agent + Storage Quota Sensors
 
 ## 🧭 Quick Links
 
 | | | | |
 | :--- | :--- | :--- | :--- |
-| [📖 Repository](https://github.com/FaserF/ha-rclone-backup) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/ha-rclone-backup/issues) |
-| [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
+| [📖 Docs](https://faserf.github.io/ha-rclone-backup/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/ha-rclone-backup/issues) |
+| [🏠 All HA Projects](https://fabiseitz.de/ha) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
 <!-- readme:header-end -->
 
-<!-- readme:custom-start -->
-<!-- ha-marketplace:exclude-start -->
-<!-- ha-marketplace:exclude-end -->
+<!-- readme:docs-start -->
+## 📖 Documentation & Guides
 
+> Browse the interactive documentation UI at **[https://faserf.github.io/ha-rclone-backup/](https://faserf.github.io/ha-rclone-backup/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
+
+[🛡️ Security](https://faserf.github.io/ha-rclone-backup/security/)
+<!-- readme:docs-end -->
+
+<!-- readme:custom-start -->
 Home Assistant custom integration providing a native **Backup Agent** backed by **Rclone WebDAV** with **Rclone RC JSON API** quota and health monitoring.
 
 ## Features
@@ -125,7 +141,9 @@ Copy `custom_components/rclone_backup` to `/config/custom_components/rclone_back
 1. Open **Home Assistant Marketplace** (or **HACS**) in Home Assistant.
 2. Search for **ha-rclone-backup** (or add `https://github.com/FaserF/ha-rclone-backup` as a custom repository).
 3. Download the integration and restart Home Assistant.
-4. Add the integration via **Settings → Devices & Services → Add Integration** (`ha-rclone-backup`).
+4. Add the integration via **Settings → Devices & Services → Add Integration** (`rclone_backup`).
+
+> 💡 **Browse all FaserF Home Assistant integrations & add-ons:** [https://fabiseitz.de/ha](https://fabiseitz.de/ha)
 
 <!-- ha-marketplace:exclude-end -->
 <!-- readme:install-end -->
@@ -141,6 +159,8 @@ Copy `custom_components/rclone_backup` to `/config/custom_components/rclone_back
 [![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
 
 </div>
+
+More sponsorship options: [https://fabiseitz.de/sponsor.html](https://fabiseitz.de/sponsor.html)
 <!-- readme:support-end -->
 
 <!-- readme:footer-start -->

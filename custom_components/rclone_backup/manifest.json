@@ -23,7 +23,7 @@
     "http",
     "panel_custom"
   ],
-  "documentation": "https://github.com/FaserF/ha-rclone-backup",
+  "documentation": "https://faserf.github.io/ha-rclone-backup/",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/FaserF/ha-rclone-backup/issues",
