@@ -7,9 +7,11 @@ from unittest.mock import AsyncMock, patch
 from homeassistant.const import CONF_PASSWORD, CONF_URL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.rclone_backup.const import CONF_LOW_SPACE_THRESHOLD
+from custom_components.rclone_backup import ISSUE_DOMAIN_SETUP_FAILED, async_setup
+from custom_components.rclone_backup.const import CONF_LOW_SPACE_THRESHOLD, DOMAIN
 from custom_components.rclone_backup.models import RcloneQuotaData, RcloneStatusData
 from custom_components.rclone_backup.repairs import (
     ACTION_AUTO_REPAIR,
@@ -18,6 +20,7 @@ from custom_components.rclone_backup.repairs import (
     CONF_REPAIR_ACTION,
     ISSUE_CONNECTION_FAILED,
     ISSUE_LOW_STORAGE,
+    ISSUE_SETUP_FAILED,
     async_create_fix_flow,
     async_sync_repair_issues,
 )
@@ -172,3 +175,42 @@ async def test_low_storage_repair_flow(
     assert res_updated["type"] is FlowResultType.FORM
     assert res_updated["step_id"] == "auto_fixed"
     assert mock_config_entry.options[CONF_LOW_SPACE_THRESHOLD] == 3
+
+
+async def test_setup_failure_creates_repair_issue_and_clears(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_rclone_client: AsyncMock,
+) -> None:
+    """Verify domain and panel setup failures create repair issues instead of crashing setup."""
+    issue_reg = ir.async_get(hass)
+
+    with patch(
+        "custom_components.rclone_backup.async_setup_services",
+        side_effect=RuntimeError("boom domain"),
+    ):
+        assert await async_setup(hass, {}) is True
+
+    issue = issue_reg.async_get_issue(DOMAIN, ISSUE_DOMAIN_SETUP_FAILED)
+    assert issue is not None
+    assert issue.translation_key == ISSUE_SETUP_FAILED
+
+    assert await async_setup(hass, {}) is True
+    assert issue_reg.async_get_issue(DOMAIN, ISSUE_DOMAIN_SETUP_FAILED) is None
+
+    mock_config_entry.add_to_hass(hass)
+    entry_issue_id = f"{ISSUE_SETUP_FAILED}_{mock_config_entry.entry_id}"
+    with patch(
+        "custom_components.rclone_backup.async_sync_panel",
+        side_effect=RuntimeError("boom panel"),
+    ):
+        assert await hass.config_entries.async_setup(mock_config_entry.entry_id) is True
+        await hass.async_block_till_done()
+
+    entry_issue = issue_reg.async_get_issue(DOMAIN, entry_issue_id)
+    assert entry_issue is not None
+    assert entry_issue.translation_key == ISSUE_SETUP_FAILED
+
+    assert await hass.config_entries.async_reload(mock_config_entry.entry_id) is True
+    await hass.async_block_till_done()
+    assert issue_reg.async_get_issue(DOMAIN, entry_issue_id) is None
