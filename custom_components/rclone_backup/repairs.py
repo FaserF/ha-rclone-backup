@@ -60,6 +60,7 @@ from .models import RcloneStatusData
 
 ISSUE_CONNECTION_FAILED = "connection_failed"
 ISSUE_LOW_STORAGE = "low_storage"
+ISSUE_SETUP_FAILED = "setup_failed"
 
 CONF_REPAIR_ACTION = "action"
 ACTION_AUTO_REPAIR = "auto_repair"
@@ -142,10 +143,41 @@ def async_sync_repair_issues(
         ir.async_delete_issue(hass, DOMAIN, space_issue_id)
 
 
+def async_report_setup_issue(
+    hass: HomeAssistant,
+    *,
+    issue_id: str,
+    error: str,
+    entry_id: str | None = None,
+    entry_title: str | None = None,
+) -> None:
+    """Create a repair issue when integration or panel setup fails."""
+    _async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        config_entry_id=entry_id,
+        is_fixable=False,
+        is_persistent=True,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=ISSUE_SETUP_FAILED,
+        translation_placeholders={
+            "name": entry_title or "Rclone Backup",
+            "error": error,
+        },
+    )
+
+
+def async_clear_setup_issue(hass: HomeAssistant, *, issue_id: str) -> None:
+    """Clear a previously reported setup repair issue."""
+    ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
 def async_clear_repair_issues(hass: HomeAssistant, entry_id: str) -> None:
     """Remove all repair issues associated with a config entry."""
     ir.async_delete_issue(hass, DOMAIN, f"{ISSUE_CONNECTION_FAILED}_{entry_id}")
     ir.async_delete_issue(hass, DOMAIN, f"{ISSUE_LOW_STORAGE}_{entry_id}")
+    ir.async_delete_issue(hass, DOMAIN, f"{ISSUE_SETUP_FAILED}_{entry_id}")
 
 
 def _extract_entry_id(issue_id: str, data: dict[str, Any] | None) -> str:

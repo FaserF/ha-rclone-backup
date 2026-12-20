@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import socket
 
 from homeassistant.const import (
@@ -37,14 +38,21 @@ from .const import (
 from .coordinator import RcloneBackupCoordinator, RcloneConfigEntry
 from .http_views import async_register_http_views
 from .panel import async_sync_panel
-from .repairs import async_clear_repair_issues
+from .repairs import (
+    ISSUE_SETUP_FAILED,
+    async_clear_repair_issues,
+    async_clear_setup_issue,
+    async_report_setup_issue,
+)
 from .services import (
     SERVICE_REFRESH,
     SERVICE_SYNC_CONFIG,
     SERVICE_SYNC_FOLDER,
     async_setup_services,
 )
-from .frontend import async_setup_frontend
+
+_LOGGER = logging.getLogger(__name__)
+ISSUE_DOMAIN_SETUP_FAILED = f"{ISSUE_SETUP_FAILED}_domain"
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -57,13 +65,35 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Rclone Backup domain services."""
-    await async_setup_services(hass)
+    try:
+        await async_setup_services(hass)
+    except Exception as err:
+        _LOGGER.exception("Failed to set up Rclone Backup domain services")
+        async_report_setup_issue(
+            hass,
+            issue_id=ISSUE_DOMAIN_SETUP_FAILED,
+            error=str(err),
+        )
+        return True
+    async_clear_setup_issue(hass, issue_id=ISSUE_DOMAIN_SETUP_FAILED)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bool:
     """Set up Rclone Backup from a config entry."""
-    await async_setup_services(hass)
+    entry_setup_issue_id = f"{ISSUE_SETUP_FAILED}_{entry.entry_id}"
+    try:
+        await async_setup_services(hass)
+    except Exception as err:
+        _LOGGER.exception("Failed to set up Rclone Backup services for %s", entry.title)
+        async_report_setup_issue(
+            hass,
+            issue_id=entry_setup_issue_id,
+            error=str(err),
+            entry_id=entry.entry_id,
+            entry_title=entry.title,
+        )
+        return True
 
     verify_ssl = bool(entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL))
     session = async_get_clientsession(hass, verify_ssl=verify_ssl)
@@ -88,8 +118,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bo
     coordinators[entry.entry_id] = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    async_register_http_views(hass)
-    await async_sync_panel(hass)
+    try:
+        async_register_http_views(hass)
+        await async_sync_panel(hass)
+    except Exception as err:
+        _LOGGER.exception("Failed to initialize Rclone Backup UI for %s", entry.title)
+        async_report_setup_issue(
+            hass,
+            issue_id=entry_setup_issue_id,
+            error=str(err),
+            entry_id=entry.entry_id,
+            entry_title=entry.title,
+        )
+    else:
+        async_clear_setup_issue(hass, issue_id=entry_setup_issue_id)
     async_notify_backup_listeners(hass)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     entry.async_create_background_task(
@@ -97,8 +139,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bo
         coordinator.async_refresh(),
         f"{DOMAIN}_first_refresh_{entry.entry_id}",
     )
-    show_sidebar = bool(entry.options.get('show_in_sidebar', False))
-    entry.async_on_unload(await async_setup_frontend(hass, show_in_sidebar=show_sidebar))
     return True
 
 

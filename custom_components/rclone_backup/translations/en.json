@@ -258,6 +258,10 @@
           "entry_not_found": "Rclone Backup config entry was not found."
         }
       }
+    },
+    "setup_failed": {
+      "title": "Rclone Backup setup failed ({name})",
+      "description": "Rclone Backup could not complete setup and reported this repair instead of an invalid-config notification.\n\n**Error:** {error}\n\nCheck the Home Assistant logs and reload the integration after resolving the error."
     }
   },
   "selector": {
