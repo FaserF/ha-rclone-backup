@@ -86,7 +86,7 @@ async def async_put_stream(
                             attempt + 1,
                             max_attempts,
                         )
-                        await asyncio.sleep(2 * (attempt + 1))
+                        await asyncio.sleep(min(60, 5 * (2**attempt)))
                         continue
                     raise RcloneConnectionError(
                         f"WebDAV PUT {label} failed ({resp.status}): {text[:200]}"
@@ -106,7 +106,7 @@ async def async_put_stream(
                     max_attempts,
                     exc,
                 )
-                await asyncio.sleep(2 * (attempt + 1))
+                await asyncio.sleep(min(60, 5 * (2**attempt)))
                 continue
             raise RcloneConnectionError(
                 f"Upload stream failed for {label}: {exc}"
