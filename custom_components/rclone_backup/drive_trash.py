@@ -86,7 +86,7 @@ async def async_list_trash(
             try:
                 raw = await webdav_download_bytes(client, f"{meta_dir}/{name}")
                 parsed = json.loads(raw.decode("utf-8"))
-            except (RcloneError, ValueError, UnicodeDecodeError):
+            except RcloneError, ValueError, UnicodeDecodeError:
                 return None
         if not isinstance(parsed, dict) or not parsed.get("id"):
             return None

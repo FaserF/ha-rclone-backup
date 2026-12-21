@@ -30,7 +30,7 @@ def to_int_or_none(value: Any) -> int | None:
         return None
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -39,7 +39,7 @@ def _parse_http_mtime(value: str | None) -> float:
         return 0.0
     try:
         return parsedate_to_datetime(value).timestamp()
-    except (TypeError, ValueError, IndexError):
+    except TypeError, ValueError, IndexError:
         return 0.0
 
 

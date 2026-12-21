@@ -92,7 +92,7 @@ async def async_put_stream(
                         f"WebDAV PUT {label} failed ({resp.status}): {text[:200]}"
                     )
                 return uploaded
-        except (RcloneAuthError, RcloneConnectionError):
+        except RcloneAuthError, RcloneConnectionError:
             raise
         except (aiohttp.ClientError, TimeoutError) as exc:
             if attempt == 0 and uploaded == 0 and ipv4_fallback_cb(exc):

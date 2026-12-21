@@ -284,7 +284,7 @@ class RcloneApiClient:
                 first = str(remotes[0])
                 self._resolved_remote = first if first.endswith(":") else f"{first}:"
                 return self._resolved_remote
-        except (ValueError, UnicodeDecodeError):
+        except ValueError, UnicodeDecodeError:
             return None
         return None
 
@@ -348,7 +348,7 @@ class RcloneApiClient:
             payload = json.loads(body.decode("utf-8"))
             ver = payload.get("version")
             return str(ver) if ver else None
-        except (ValueError, UnicodeDecodeError):
+        except ValueError, UnicodeDecodeError:
             return None
 
     async def async_list_files(self) -> dict[str, int]:
