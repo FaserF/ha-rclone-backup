@@ -33,6 +33,12 @@ from homeassistant.helpers.aiohttp_client import (
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
 from .api import RcloneApiClient, RcloneAuthError, RcloneConnectionError
+from .config_flow_base import (
+    BaseConfigFlow,
+    BaseOptionsFlow,
+    build_password_selector,
+    build_url_selector,
+)
 from .const import (
     CONF_ADDON_SLUG,
     CONF_BACKUP_PATH,
@@ -98,9 +104,9 @@ def _build_user_schema(defaults: Mapping[str, Any] | None = None) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_NAME, default=src.get(CONF_NAME, DEFAULT_NAME)): str,
-            vol.Required(CONF_URL, default=src.get(CONF_URL, "")): str,
+            vol.Required(CONF_URL, default=src.get(CONF_URL, "")): build_url_selector(),
             vol.Optional(CONF_USERNAME, default=src.get(CONF_USERNAME, "")): str,
-            vol.Optional(CONF_PASSWORD, default=src.get(CONF_PASSWORD, "")): str,
+            vol.Optional(CONF_PASSWORD, default=src.get(CONF_PASSWORD, "")): build_password_selector(),
             vol.Required(
                 CONF_BACKUP_PATH,
                 default=src.get(CONF_BACKUP_PATH, DEFAULT_BACKUP_PATH),
@@ -130,7 +136,7 @@ def _normalize_unique_id(url: str, backup_path: str) -> str:
     return f"{clean_url}{clean_path}"
 
 
-class RcloneBackupConfigFlow(ConfigFlow, domain=DOMAIN):
+class RcloneBackupConfigFlow(BaseConfigFlow, domain=DOMAIN):
     """Handle config flow for Rclone Backup."""
 
     VERSION = 1
@@ -386,7 +392,7 @@ class RcloneBackupConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class RcloneBackupOptionsFlow(OptionsFlowWithReload):
+class RcloneBackupOptionsFlow(BaseOptionsFlow):
     """Handle Rclone Backup options."""
 
     async def async_step_init(
