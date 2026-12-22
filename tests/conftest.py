@@ -93,4 +93,5 @@ def stub_panel_custom_dependency(hass):
     hass.config.components.add("http")
     hass.config.components.add("frontend")
     hass.config.components.add("panel_custom")
+    hass.config.components.add("backup")
     yield
