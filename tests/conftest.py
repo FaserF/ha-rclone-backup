@@ -85,3 +85,12 @@ def mock_rclone_client() -> Generator[AsyncMock]:
         client.async_delete = AsyncMock(return_value=None)
         client.async_close = AsyncMock(return_value=None)
         yield client
+
+
+@pytest.fixture(autouse=True)
+def stub_panel_custom_dependency(hass):
+    """Mark http/frontend/panel_custom as loaded in headless unit tests."""
+    hass.config.components.add("http")
+    hass.config.components.add("frontend")
+    hass.config.components.add("panel_custom")
+    yield
