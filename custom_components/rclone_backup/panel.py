@@ -102,6 +102,11 @@ async def async_sync_panel(hass: HomeAssistant) -> None:
     except TypeError, ValueError:
         pass
 
+    if not show_in_sidebar:
+        if hass.data.get(DATA_PANEL_REGISTERED):
+            frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+            hass.data.pop(DATA_PANEL_REGISTERED, None)
+        return
     if hass.data.get(DATA_PANEL_REGISTERED):
         frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     await panel_custom.async_register_panel(hass, **kwargs)

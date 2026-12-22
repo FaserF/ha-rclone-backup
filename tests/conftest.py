@@ -90,7 +90,6 @@ def mock_rclone_client() -> Generator[AsyncMock]:
 @pytest.fixture(autouse=True)
 def stub_panel_custom_dependency(hass):
     """Mark http/frontend/panel_custom as loaded in headless unit tests."""
-    hass.config.components.add("http")
     hass.config.components.add("frontend")
     hass.config.components.add("panel_custom")
     hass.config.components.add("backup")
