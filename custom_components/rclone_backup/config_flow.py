@@ -106,7 +106,9 @@ def _build_user_schema(defaults: Mapping[str, Any] | None = None) -> vol.Schema:
             vol.Required(CONF_NAME, default=src.get(CONF_NAME, DEFAULT_NAME)): str,
             vol.Required(CONF_URL, default=src.get(CONF_URL, "")): build_url_selector(),
             vol.Optional(CONF_USERNAME, default=src.get(CONF_USERNAME, "")): str,
-            vol.Optional(CONF_PASSWORD, default=src.get(CONF_PASSWORD, "")): build_password_selector(),
+            vol.Optional(
+                CONF_PASSWORD, default=src.get(CONF_PASSWORD, "")
+            ): build_password_selector(),
             vol.Required(
                 CONF_BACKUP_PATH,
                 default=src.get(CONF_BACKUP_PATH, DEFAULT_BACKUP_PATH),
