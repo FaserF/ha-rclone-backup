@@ -274,6 +274,17 @@
     "setup_failed": {
       "title": "Rclone Backup Einrichtung fehlgeschlagen ({name})",
       "description": "Rclone Backup konnte die Einrichtung nicht abschließen und meldet dies als Reparatur statt als Invalid-Config-Benachrichtigung.\n\n**Fehler:** {error}\n\nBitte die Home-Assistant-Logs prüfen und die Integration nach der Behebung neu laden."
+    },
+    "restart_required": {
+      "title": "Neustart erforderlich für Update von {domain}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Home Assistant neu starten",
+            "description": "{domain} wurde auf {version} aktualisiert. Bestätige, um Home Assistant jetzt neu zu starten."
+          }
+        }
+      }
     }
   },
   "selector": {

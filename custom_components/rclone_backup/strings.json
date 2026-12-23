@@ -274,6 +274,17 @@
     "setup_failed": {
       "title": "Rclone Backup setup failed ({name})",
       "description": "Rclone Backup could not complete setup and reported this repair instead of an invalid-config notification.\n\n**Error:** {error}\n\nCheck the Home Assistant logs and reload the integration after resolving the error."
+    },
+    "restart_required": {
+      "title": "Restart required to finish updating {domain}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "{domain} was updated to {version}. Confirm to restart Home Assistant now and load the new version."
+          }
+        }
+      }
     }
   },
   "selector": {
