@@ -114,6 +114,7 @@ async def test_reauth_and_reconfigure_and_options(
                 CONF_VERIFY_SSL: True,
             },
         )
+        await hass.async_block_till_done()
     assert reauth_done["type"] is FlowResultType.ABORT
     assert reauth_done["reason"] == "reauth_successful"
     assert mock_config_entry.data[CONF_USERNAME] == "new-user"
@@ -135,6 +136,7 @@ async def test_reauth_and_reconfigure_and_options(
             reconf_init["flow_id"],
             user_input={**MOCK_CONFIG_DATA, CONF_USERNAME: "reconf-user"},
         )
+        await hass.async_block_till_done()
     assert reconf_done["type"] is FlowResultType.ABORT
     assert reconf_done["reason"] == "reconfigure_successful"
     assert mock_config_entry.data[CONF_USERNAME] == "reconf-user"
@@ -148,3 +150,4 @@ async def test_reauth_and_reconfigure_and_options(
     assert opt_done["type"] is FlowResultType.CREATE_ENTRY
     assert mock_config_entry.options["scan_interval"] == 120
     assert mock_config_entry.options["low_space_threshold"] == 15
+    await hass.async_block_till_done()
