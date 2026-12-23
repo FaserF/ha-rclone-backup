@@ -35,89 +35,85 @@ Home Assistant Rclone WebDAV & RC Backup Agent + Storage Quota Sensors
 [🛡️ Security](https://faserf.github.io/ha-rclone-backup/security/)
 <!-- readme:docs-end -->
 
-<!-- readme:custom-start -->
-Home Assistant custom integration providing a native **Backup Agent** backed by **Rclone WebDAV** with **Rclone RC JSON API** quota and health monitoring.
+<!-- readme:auto-start -->
 
-## Features
+## 🏗️ Architecture Overview
 
-- **Home Assistant Backup Agent (`rclone_backup`):** Streaming upload (`on_progress`), metadata sidecar (`.metadata.json`), listing, streaming restore download, and deletion over authenticated WebDAV.
-- **Encrypted Cloud Pool Compatibility:** Designed for `rclone serve webdav <remote>: --rc` (including `crypt` remotes such as `cloud_pool_crypt:`), automatically creating missing target subdirectories via `MKCOL`.
-- **Storage Quota & Status Sensors:**
-  - `sensor.<name>_pool_status`: Primary status (`connected`, `low_space`, `unavailable`) with rich attributes (`storage_total_bytes`, `storage_used_bytes`, `storage_free_bytes`, `storage_trashed_bytes`, `storage_free_percent`, `backups_count`, `backups_size_bytes`, `latest_backup_name`, `latest_backup_date`, `rclone_version`, `backup_path`).
-  - `sensor.<name>_storage_capacity`, `storage_used`, `storage_free`, `storage_trashed`, `storage_free_percentage` (`DATA_SIZE` / `%` diagnostic sensors).
-  - `sensor.<name>_backups_total_size` and `backups_count`.
-  - `binary_sensor.<name>_connection` and `low_storage_space` + `button.<name>_refresh_status`.
-- **Repairs & Diagnostics:** Automatic HA Repair issues for unreachable/auth failures and low remaining pool space, plus redacted diagnostics and `rclone_backup.refresh` service.
-- **Encrypted HA Folder Sync (`/media/rclone`):** Pure-Python bidirectional/scheduled sync between a local Home Assistant folder (`/media`, `/share`, or `/config`) and a dedicated subfolder on your WebDAV/Google Drive pool, with optional client-side AES-256-GCM encryption and filename obfuscation.
-- **Central `rclone.conf` Synchronization:** Pulls your `rclone.conf` from your primary server (e.g. Oracle VM via Rclone RC `/config/dump` or authenticated HTTPS/WebDAV URL), compares SHA-256 hashes, and writes atomically to `/share/rclone/rclone.conf`.
-- **NGINX Stream Gateway Auto-Discovery & Media Source:** Automatically discovers the `hassio-addons/nginx` Stream Gateway via Home Assistant Supervisor (`hassio`) and exposes `media-source://rclone_backup` for zero-copy streaming and optional live transcoding.
-- **Full Flow Coverage:** User config flow, Supervisor discovery flow, reauthentication flow, reconfiguration flow, and options flow (`scan_interval`, `low_space_threshold`, folder sync, config sync, stream gateway).
+Home Assistant Rclone WebDAV & RC Backup Agent + Storage Quota Sensors (`v0.2.3`)
 
-## Supported Targets
+- **Type:** `ha-integration`
+- **Repository:** `https://github.com/FaserF/ha-rclone-backup`
+- **HA Domain:** `rclone_backup` (`cloud_polling`)
 
-- Any Rclone instance launched with `rclone serve webdav <remote>: --user ... --pass ... --rc ...` (optionally reverse-proxied over TLS).
-- Generic WebDAV servers (disable **Enable Rclone RC Quota & Version API** during setup to skip RC quota polling).
+## 📋 Prerequisites
 
-<!-- ha-marketplace:exclude-start -->
-## Configuration Parameters
+- Home Assistant `2025.1.0+`
+- HACS / Home Assistant Marketplace (recommended) or manual copy
 
-| Parameter | Default | Description |
-|---|---|---|
-| `name` | `Rclone Backup` | Integration entry and device name. |
-| `url` | — | Base HTTP/HTTPS URL serving WebDAV (and RC if enabled). |
-| `username` / `password` | `""` | HTTP Basic Auth credentials. |
-| `backup_path` | `/backups/homeassistant` | Subfolder in the WebDAV root where HA stores `.tar` and `.metadata.json` files. |
-| `rc_enabled` | `true` | Poll Rclone RC `/operations/about` and `/core/version`. |
-| `rc_path` | `/rc` | URL path prefix routed to Rclone RC. |
-| `verify_ssl` | `true` | Validate TLS certificates. |
-| `folder_sync_enabled` | `false` | Enable scheduled/bidirectional sync for a local HA folder. |
-| `local_sync_path` | `/media/rclone` | Local HA folder (`/media/...`, `/share/...`, `/config/...`). |
-| `remote_sync_path` | `/homeassistant/data` | Dedicated subfolder in the WebDAV pool for synced HA data. |
-| `sync_direction` | `bidirectional` | `bidirectional`, `upload_only`, or `download_only`. |
-| `client_encryption_enabled` | `false` | Encrypt files & filenames client-side with AES-256-GCM before upload. |
-| `config_sync_enabled` | `false` | Enable central `rclone.conf` synchronization from the main server. |
-| `config_sync_source` | `rc` | `rc` (Rclone RC `/config/dump`) or `url` (authenticated HTTPS/WebDAV URL). |
-| `config_target_path` | `/share/rclone/rclone.conf` | Target path in HA (shared with the NGINX add-on). |
-| `stream_gateway_url` | *(auto)* | Auto-discovered NGINX Stream Gateway URL (`http://<addon>:8097`). |
+## 🚀 Quickstart
 
-## Encrypted Folder Mapping: Recommended Use Cases
+1. Install via **Home Assistant Marketplace (fka HACS)** or copy `custom_components/rclone_backup` into your HA `/config/custom_components/`.
+2. Restart Home Assistant.
+3. Go to **Settings → Devices & Services → Add Integration** and select **Rclone Backup**.
 
-- **Camera & Frigate Recordings (`/media/rclone/cameras`):** Automatically back up and encrypt security snapshots or NVR clips off-site into a dedicated Google Drive pool folder.
-- **Persistent HA Packages, Dashboards & Secrets Archive (`/share/rclone`):** Keep versioned copies of custom Lovelace dashboards, Node-RED flows, or ESPHome configs encrypted in the cloud independent of full HA snapshots.
-- **Media Source & TTS Asset Sharing:** Sync audio announcements, custom sound effects, or media libraries into `/media/rclone` and play them directly via `media-source://rclone_backup` (or stream via the linked NGINX Stream Gateway).
-- **Zero-Trust Unencrypted Remotes:** Enable **Client-Side AES-GCM Encryption** when pointing to a standard WebDAV/Nextcloud/GDrive remote that does not already have an Rclone `crypt` layer.
+## ⚙️ Configuration
 
-## Central `rclone.conf` Sync & NGINX Add-on Integration
+| Key | Scope | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `name` | `config:user, config:reconfigure, config:hassio_confirm` | `string/auto` | Name |
+| `url` | `config:user, config:reconfigure, config:hassio_confirm` | `string/auto` | Server URL |
+| `username` | `config:user, config:reauth_confirm, config:reconfigure, config:hassio_confirm` | `string/auto` | Username |
+| `password` | `config:user, config:reauth_confirm, config:reconfigure, config:hassio_confirm` | `string/auto` | Password |
+| `backup_path` | `config:user, config:reconfigure, config:hassio_confirm` | `string/auto` | Backup Directory Path |
+| `rc_enabled` | `config:user, config:reconfigure, config:hassio_confirm` | `string/auto` | Enable Rclone RC Quota & Version API |
+| `rc_path` | `config:user, config:reconfigure, config:hassio_confirm` | `string/auto` | Rclone RC Path Prefix |
+| `remote_name` | `config:user, config:reconfigure, config:hassio_confirm` | `string/auto` | Rclone Remote Name (optional) |
+| `verify_ssl` | `config:user, config:reauth_confirm, config:reconfigure, config:hassio_confirm` | `string/auto` | Verify TLS Certificate |
+| `privacy_accepted` | `config:privacy` | `string/auto` | I understand and accept this data processing |
+| `scan_interval` | `options:init` | `option` | Quota & Inventory Poll Interval (seconds) |
+| `low_space_threshold` | `options:init` | `option` | Low Free Space Warning Threshold (%) |
+| `folder_sync_enabled` | `options:init` | `option` | Enable Encrypted HA Folder Sync |
+| `local_sync_path` | `options:init` | `option` | Local Home Assistant Folder Path |
+| `remote_sync_path` | `options:init` | `option` | Remote Pool Subfolder Path |
+| `sync_direction` | `options:init` | `option` | Folder Sync Direction |
+| `client_encryption_enabled` | `options:init` | `option` | Enable Client-Side AES-GCM Encryption |
+| `encryption_password` | `options:init` | `option` | Client-Side Encryption Password |
+| `config_sync_enabled` | `options:init` | `option` | Enable Central rclone.conf Sync |
+| `config_sync_source` | `options:init` | `option` | Config Sync Source |
+| `config_sync_url` | `options:init` | `option` | Config Sync HTTPS/WebDAV URL (if source is URL) |
+| `config_sync_username` | `options:init` | `option` | Config Sync Username (optional) |
+| `config_sync_password` | `options:init` | `option` | Config Sync Password (optional) |
+| `config_target_path` | `options:init` | `option` | Local rclone.conf Target Path |
+| `stream_gateway_url` | `options:init` | `option` | NGINX Stream Gateway URL (auto-discovered) |
+| `stream_gateway_transcode` | `options:init` | `option` | Prefer Live Transcode (/transcode) for Video Media Source |
+| `panel_enabled` | `options:init` | `option` | Enable Cloud Drive Sidebar Panel |
+| `panel_title` | `options:init` | `option` | Sidebar Panel Title |
+| `panel_icon` | `options:init` | `option` | Sidebar Panel Icon |
+| `trash_enabled` | `options:init` | `option` | Move Deleted Files to Soft-Trash Folder |
+| `trash_path` | `options:init` | `option` | Soft-Trash Folder Path on Remote |
+| `supervisor_mount_name` | `options:init` | `option` | Auto-Reload HA Supervisor Network Storage Mount Name (optional) |
 
-1. Enable **Central `rclone.conf` Sync** in **Settings -> Devices & Services -> Rclone Backup -> Configure** (defaults to pulling `/config/dump` from your primary Oracle VM Rclone RC API and writing `/share/rclone/rclone.conf`).
-2. Install/enable the **NGINX** add-on with `stream_gateway.enabled: true` and `rclone_config: /share/rclone/rclone.conf`.
-3. Supervisor Auto-Discovery automatically links the NGINX Stream Gateway (`:8097` and optional `/transcode`) to **Rclone Backup**, exposing `sensor.<name>_nginx_stream_gateway` and `media-source://rclone_backup`.
-4. Trigger manual syncs anytime via `button.<name>_sync_folder_now`, `button.<name>_sync_config_now`, or services `rclone_backup.sync_folder` and `rclone_backup.sync_config`.
+## 🔌 Services & Endpoints
 
-## Data Updates & Retention
+**Home Assistant Services:** `rclone_backup.refresh`, `rclone_backup.sync_config`, `rclone_backup.sync_folder`
 
-- Coordinator polls every `300s` (configurable via Options: `60–3600s`).
-- Low-space repair issue triggers below `10%` free pool space (configurable: `0–50%`, `0` disables).
-- Backup retention is managed directly by Home Assistant's built-in Backup Scheduler.
+## 🔗 Automatic FaserF Ecosystem Connectors
 
-## Cloud Drive Web UI & Soft-Trash
+| Connector | Protocol | Integration |
+| :--- | :--- | :--- |
+| **Home Assistant Supervisor / Core** | `native` | Standardized `faserf-ha-templates` / `faserf-addon-sdk` lifecycle & repairs |
 
-- **Native Sidebar Panel (`Cloud Drive`)**: Enabled by default (`panel_enabled: true`, `panel_title`, `panel_icon` configurable via Integration Options) for Home Assistant administrators (`require_admin=True`).
-- **Full Remote Browser**: Browse folders and files across the entire configured remote, search recursively (Rclone RC with WebDAV fallback), upload via file picker or drag-and-drop, create folders, rename/move items, multi-select bulk download/delete, and preview images, PDFs, videos, audio, and text/code inline via short-lived signed URLs.
-- **Soft-Trash & `backup_path` Guard**: Deleted items move to `trash_path` (`/.trash` by default when `trash_enabled: true`) with `.meta/<id>.json` restore metadata so they can be restored or permanently purged later. Deleting or moving items inside `backup_path` requires explicit confirmation in the UI/API.
-- **Supervisor Network Storage Auto-Reload**: Set `supervisor_mount_name` in Integration Options to automatically reload an HA Supervisor CIFS/NFS network storage mount (e.g. a mount backed by an external FUSE/SMB bridge) on Home Assistant startup when available.
+## 🛠️ Troubleshooting
 
-## Troubleshooting
+- `cannot_connect`: Failed to connect to the Rclone endpoint
+- `invalid_auth`: Invalid username or password
+- `invalid_url`: Invalid URL format.
+- `no_results`: No matching results found. Please adjust your search.
+- `privacy_required`: Please confirm the data processing notice to continue.
+- `timeout`: Connection timed out. Please try again.
+- `unknown`: Unexpected error
 
-- **Auth failure (`invalid_auth`):** Reauthenticate cleanly via the Repair / Integration Reauth flow.
-- **Generic WebDAV without RC:** Uncheck **Enable Rclone RC Quota & Version API** or verify your reverse proxy forwards `/rc/` to `rclone --rc-addr`.
-- **Known Limitations:** Rclone RC storage quota metrics require Rclone `serve webdav ... --rc`. Remote listing reads `.metadata.json` sidecar files created by Home Assistant.
-
-## Removal
-
-1. Delete the **Rclone Backup** entry under **Settings -> Devices & Services**.
-2. Uninstall via Home Assistant Marketplace (fka HACS) or delete `/config/custom_components/rclone_backup` and restart Home Assistant.
-<!-- readme:custom-end -->
+<!-- readme:auto-end -->
 
 <!-- readme:install-start -->
 <!-- ha-marketplace:exclude-start -->
