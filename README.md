@@ -70,6 +70,8 @@ Home Assistant Rclone WebDAV & RC Backup Agent + Storage Quota Sensors (`v0.2.3`
 | `remote_name` | `config:user, config:reconfigure, config:hassio_confirm` | `string/auto` | Rclone Remote Name (optional) |
 | `verify_ssl` | `config:user, config:reauth_confirm, config:reconfigure, config:hassio_confirm` | `string/auto` | Verify TLS Certificate |
 | `privacy_accepted` | `config:privacy` | `string/auto` | I understand and accept this data processing |
+| `sentinel_issues_opt_in` | `config:privacy` | `string/auto` | Optional: Share redacted error & diagnostic reports via HA Sentinel |
+| `sentinel_analytics_opt_in` | `config:privacy` | `string/auto` | Optional: Share anonymous usage counters via HA Sentinel |
 | `scan_interval` | `options:init` | `option` | Quota & Inventory Poll Interval (seconds) |
 | `low_space_threshold` | `options:init` | `option` | Low Free Space Warning Threshold (%) |
 | `folder_sync_enabled` | `options:init` | `option` | Enable Encrypted HA Folder Sync |
