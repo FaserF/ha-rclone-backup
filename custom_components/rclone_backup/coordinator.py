@@ -334,7 +334,7 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
             timeout = aiohttp.ClientTimeout(total=10)
             async with self.client.session.get(url, timeout=timeout) as resp:
                 return resp.status == 200
-        except aiohttp.ClientError, TimeoutError:
+        except (aiohttp.ClientError, TimeoutError):
             return False
 
     async def _async_ensure_supervisor_mount(self, mount_name: str) -> None:

@@ -89,6 +89,6 @@ def decrypt_relative_path(enc_path: str) -> str | None:
         try:
             decoded_bytes = base64.urlsafe_b64decode(raw_b64 + padding)
             decoded.append(decoded_bytes.decode("utf-8"))
-        except ValueError, UnicodeDecodeError:
+        except (ValueError, UnicodeDecodeError):
             return None
     return "/".join(decoded)
