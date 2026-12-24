@@ -94,3 +94,13 @@ def stub_panel_custom_dependency(hass):
     hass.config.components.add("panel_custom")
     hass.config.components.add("backup")
     yield
+
+
+@pytest.fixture(autouse=True)
+def mock_self_update_github_fetch() -> Generator[None]:
+    """Prevent outbound GitHub HTTP calls from the self-update entity during tests."""
+    with patch(
+        "custom_components.rclone_backup.self_update_base.async_fetch_github_release",
+        new=AsyncMock(return_value=None),
+    ):
+        yield
