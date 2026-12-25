@@ -1,6 +1,4 @@
-# FaserF Fleet Repository Configuration
-# Schema version: 1.3
-
+# Repository Configuration
 type: ha-integration
 frontend:
   enabled: true
@@ -22,7 +20,7 @@ readme:
   tagline: Home Assistant Rclone WebDAV & RC Backup Agent + Storage Quota Sensors
   docs_url: https://faserf.github.io/ha-rclone-backup/
   banner:
-    mode: capsule
+    mode: github
   quick_links: true
   show_support: true
   show_agent_commands: true
@@ -50,3 +48,4 @@ preflight:
   - package-lock.json
   - CHANGELOG.md
   - AGENTS.md
+releases: {}
