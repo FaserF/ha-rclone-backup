@@ -1,14 +1,14 @@
 <!-- readme:header-start -->
 <!-- ha-marketplace:exclude-start -->
 <p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=03a9f4&height=200&section=header&text=Rclone%20Backup&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=Home%20Assistant%20Rclone%20WebDAV%20%26%20RC%20Backup%20Agent%20%2B%20Storage%20Quota%20Sensors&descAlignY=68&descSize=18" alt="Rclone Backup Banner" width="100%">
+  <img src="https://opengraph.githubassets.com/1/FaserF/ha-rclone-backup" alt="Rclone Backup Banner" width="100%">
 </p>
 <!-- ha-marketplace:exclude-end -->
 
 # Rclone Backup
 
 <!-- ha-marketplace:exclude-start -->
-[![CI](https://github.com/FaserF/ha-rclone-backup/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-rclone-backup/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/FaserF/ha-rclone-backup/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/ha-rclone-backup/actions/workflows/ci.yml)
 [![Downloads (Current release)](https://img.shields.io/github/downloads/FaserF/ha-rclone-backup/latest/rclone_backup.zip?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/FaserF/ha-rclone-backup/releases)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-rclone-backup?style=flat-square)](https://github.com/FaserF/ha-rclone-backup/releases)
 [![License](https://img.shields.io/github/license/FaserF/ha-rclone-backup.svg?style=flat-square)](LICENSE)
@@ -21,10 +21,7 @@ Home Assistant Rclone WebDAV & RC Backup Agent + Storage Quota Sensors
 
 ## 🧭 Quick Links
 
-| | | | |
-| :--- | :--- | :--- | :--- |
-| [📖 Docs](https://faserf.github.io/ha-rclone-backup/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/ha-rclone-backup/issues) |
-| [🏠 All HA Projects](https://fabiseitz.de/ha) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
+[📖 Docs](https://faserf.github.io/ha-rclone-backup/) · [✨ Features](#-features) · [📦 Installation](#-installation) · [🐛 Issues](https://github.com/FaserF/ha-rclone-backup/issues) · [🏠 All HA Projects](https://fabiseitz.de/ha) · [🤝 Contributing](#-contributing) · [❤️ Support](#-support-this-project) · [📄 License](#-license)
 <!-- readme:header-end -->
 
 <!-- readme:docs-start -->
