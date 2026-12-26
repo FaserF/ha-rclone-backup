@@ -70,6 +70,7 @@ async def test_sensors_diagnostics_repairs_and_button(
 
     diag = await async_get_config_entry_diagnostics(hass, mock_config_entry)
     assert diag["entry"]["data"]["password"] == "**REDACTED**"
+    assert diag["entry"]["data"]["url"] == "**REDACTED**"
     assert diag["status"]["backups_count"] == 1
 
     # Simulate low storage space (<10% threshold -> 5%)
@@ -111,3 +112,56 @@ async def test_sensors_diagnostics_repairs_and_button(
         )
         is None
     )
+
+
+async def test_diagnostics_redacts_sensitive_options(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_rclone_client: AsyncMock,
+) -> None:
+    """Ensure diagnostics redact sensitive option keys and status gateway URLs."""
+    from custom_components.rclone_backup.models import (
+        RcloneStatusData,
+        StreamGatewayStatus,
+    )
+
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        mock_config_entry,
+        options={
+            "encryption_password": "secret-enc-password",
+            "config_sync_password": "secret-sync-password",
+            "config_sync_username": "sync-user",
+            "config_sync_url": "https://sync.example.invalid/rclone.conf",
+            "github_token": "ghp_secret",
+            "stream_gateway_url": "https://gateway.example.invalid",
+        },
+    )
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    mock_config_entry.runtime_data.data = RcloneStatusData(
+        quota=None,
+        backups_count=0,
+        backups_size=0,
+        latest_backup_date=None,
+        latest_backup_name=None,
+        rc_available=False,
+        version=None,
+        status="connected",
+        stream_gateway=StreamGatewayStatus(
+            configured=True,
+            healthy=True,
+            url="https://gateway.example.invalid",
+        ),
+    )
+
+    diag = await async_get_config_entry_diagnostics(hass, mock_config_entry)
+    assert diag["entry"]["data"]["url"] == "**REDACTED**"
+    assert diag["entry"]["options"]["encryption_password"] == "**REDACTED**"
+    assert diag["entry"]["options"]["config_sync_password"] == "**REDACTED**"
+    assert diag["entry"]["options"]["config_sync_username"] == "**REDACTED**"
+    assert diag["entry"]["options"]["config_sync_url"] == "**REDACTED**"
+    assert diag["entry"]["options"]["github_token"] == "**REDACTED**"
+    assert diag["entry"]["options"]["stream_gateway_url"] == "**REDACTED**"
+    assert diag["status"]["stream_gateway"]["url"] == "**REDACTED**"

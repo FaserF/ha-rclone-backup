@@ -333,3 +333,44 @@ async def test_upload_stream_retries_on_transient_error_and_502() -> None:
     assert written == 11
     assert open_calls == 3
     assert attempt_num == 3
+
+
+async def test_empty_exception_formatting_and_logs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Ensure bare exceptions like TimeoutError() never produce empty log messages."""
+    from unittest.mock import MagicMock, patch
+
+    from custom_components.rclone_backup.exceptions import format_exception
+
+    assert format_exception(TimeoutError()) == "TimeoutError"
+    assert (
+        format_exception(RcloneConnectionError("boom"))
+        == "RcloneConnectionError: boom"
+    )
+
+    class _TimeoutSession:
+        def request(self, *_args, **_kwargs):
+            raise TimeoutError()
+
+    fallback_session = MagicMock()
+    fallback_session.closed = True
+    fallback_session.request = MagicMock(side_effect=TimeoutError())
+    api = RcloneApiClient(
+        _TimeoutSession(),  # type: ignore[arg-type]
+        "https://rclone.example.invalid",
+        backup_path="/backups/ha",
+        ipv4_session_factory=lambda: fallback_session,
+    )
+
+    with (
+        caplog.at_level("WARNING", logger="custom_components.rclone_backup.api"),
+        patch("custom_components.rclone_backup.api.asyncio.sleep", return_value=None),
+        pytest.raises(RcloneConnectionError, match="TimeoutError"),
+    ):
+        await api.async_request_raw("PROPFIND", "https://rclone.example.invalid/backups/")
+
+    assert "failed (TimeoutError); falling back to IPv4" in caplog.text
+    assert "failed ();" not in caplog.text
+    assert "(attempt 2/5): TimeoutError" in caplog.text
+

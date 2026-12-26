@@ -16,10 +16,15 @@
           "verify_ssl": "TLS-Zertifikat prüfen"
         },
         "data_description": {
+          "name": "Anzeigename für diesen Rclone Backup-Eintrag in Home Assistant",
           "url": "Basis-HTTPS- oder HTTP-Server-URL ohne abschließenden Schrägstrich",
+          "username": "Benutzername für die Basis-Authentifizierung am Rclone WebDAV/RC-Server",
+          "password": "Passwort für die Basis-Authentifizierung am Rclone WebDAV/RC-Server",
           "backup_path": "Unterordner im WebDAV-Remote für Home Assistant Backups",
+          "rc_enabled": "Rclone RC API-Aufrufe für Speicherplatz-Quota und Serverversion aktivieren",
           "rc_path": "URL-Präfix für Rclone RC-Endpunkte (z. B. /rc)",
-          "remote_name": "Optionales RC fs-Ziel für Speicherplatz-Quota (z. B. cloud_pool_crypt:); wird sonst automatisch erkannt"
+          "remote_name": "Optionales RC fs-Ziel für Speicherplatz-Quota (z. B. cloud_pool_crypt:); wird sonst automatisch erkannt",
+          "verify_ssl": "TLS-Zertifikat des Servers prüfen; nur für selbstsignierte lokale Endpunkte deaktivieren"
         }
       },
       "reauth_confirm": {
@@ -29,6 +34,11 @@
           "username": "Benutzername",
           "password": "Passwort",
           "verify_ssl": "TLS-Zertifikat prüfen"
+        },
+        "data_description": {
+          "username": "Aktualisierter Benutzername für die Authentifizierung am Rclone-Endpunkt",
+          "password": "Aktualisiertes Passwort für die Authentifizierung am Rclone-Endpunkt",
+          "verify_ssl": "TLS-Zertifikat des Servers beim erneuten Verbinden prüfen"
         }
       },
       "reconfigure": {
@@ -44,6 +54,17 @@
           "rc_path": "Rclone RC-Pfadpräfix",
           "remote_name": "Rclone Remote-Name (optional)",
           "verify_ssl": "TLS-Zertifikat prüfen"
+        },
+        "data_description": {
+          "name": "Anzeigename für diesen Rclone Backup-Eintrag in Home Assistant",
+          "url": "Basis-HTTPS- oder HTTP-Server-URL ohne abschließenden Schrägstrich",
+          "username": "Benutzername für die Basis-Authentifizierung am Rclone WebDAV/RC-Server",
+          "password": "Passwort für die Basis-Authentifizierung am Rclone WebDAV/RC-Server",
+          "backup_path": "Unterordner im WebDAV-Remote für Home Assistant Backups",
+          "rc_enabled": "Rclone RC API-Aufrufe für Speicherplatz-Quota und Serverversion aktivieren",
+          "rc_path": "URL-Präfix für Rclone RC-Endpunkte (z. B. /rc)",
+          "remote_name": "Optionales RC fs-Ziel für Speicherplatz-Quota (z. B. cloud_pool_crypt:); wird sonst automatisch erkannt",
+          "verify_ssl": "TLS-Zertifikat des Servers prüfen; nur für selbstsignierte lokale Endpunkte deaktivieren"
         }
       },
       "hassio_confirm": {
@@ -59,6 +80,17 @@
           "rc_path": "Rclone RC-Pfadpräfix",
           "remote_name": "Rclone Remote-Name (optional)",
           "verify_ssl": "TLS-Zertifikat prüfen"
+        },
+        "data_description": {
+          "name": "Anzeigename für diesen Rclone Backup-Eintrag in Home Assistant",
+          "url": "Basis-HTTPS- oder HTTP-Server-URL ohne abschließenden Schrägstrich",
+          "username": "Benutzername für die Basis-Authentifizierung am Rclone WebDAV/RC-Server",
+          "password": "Passwort für die Basis-Authentifizierung am Rclone WebDAV/RC-Server",
+          "backup_path": "Unterordner im WebDAV-Remote für Home Assistant Backups",
+          "rc_enabled": "Rclone RC API-Aufrufe für Speicherplatz-Quota und Serverversion aktivieren",
+          "rc_path": "URL-Präfix für Rclone RC-Endpunkte (z. B. /rc)",
+          "remote_name": "Optionales RC fs-Ziel für Speicherplatz-Quota (z. B. cloud_pool_crypt:); wird sonst automatisch erkannt",
+          "verify_ssl": "TLS-Zertifikat des Servers prüfen; nur für selbstsignierte lokale Endpunkte deaktivieren"
         }
       },
       "privacy": {
@@ -68,6 +100,11 @@
           "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie",
           "sentinel_issues_opt_in": "Optional: Geschwärzte Fehler- & Diagnoseberichte über HA Sentinel teilen",
           "sentinel_analytics_opt_in": "Optional: Anonyme Nutzungszähler über HA Sentinel teilen"
+        },
+        "data_description": {
+          "privacy_accepted": "Erforderliche Bestätigung, um die Einrichtung der Integration fortzusetzen",
+          "sentinel_issues_opt_in": "Optional geschwärzte Fehler- und Diagnosezusammenfassungen an HA Sentinel senden",
+          "sentinel_analytics_opt_in": "Optional anonyme Nutzungszähler über HA Sentinel teilen"
         }
       }
     },
@@ -125,12 +162,39 @@
           "trash_path": "Pfad des Papierkorb-Ordners auf der Cloud",
           "supervisor_mount_name": "HA Supervisor Network-Storage-Mount automatisch neu laden (optional)"
         },
+        "data_description": {
+          "scan_interval": "Wie oft Speicherplatz-Quota und Backup-Liste abgefragt werden (mindestens 60 Sekunden)",
+          "low_space_threshold": "Warnungen und Reparaturen unterhalb dieses freien Speicheranteils auslösen (0 deaktiviert)",
+          "folder_sync_enabled": "Einen lokalen Home Assistant-Ordner regelmäßig mit dem Cloud-Pool synchronisieren",
+          "local_sync_path": "Lokaler Ordnerpfad in Home Assistant für die Synchronisierung (z. B. /media/rclone)",
+          "remote_sync_path": "Ziel-Unterordner im WebDAV-Pool für die Ordnersynchronisierung",
+          "sync_direction": "Bidirektionale Synchronisierung, nur Upload oder nur Download auswählen",
+          "client_encryption_enabled": "Synchronisierte Dateien vor dem Upload lokal per AES-GCM verschlüsseln",
+          "encryption_password": "Passwort zur Ableitung des clientseitigen AES-GCM-Verschlüsselungsschlüssels",
+          "config_sync_enabled": "Lokale rclone.conf regelmäßig abrufen und atomar aktualisieren",
+          "config_sync_source": "rclone.conf über Rclone RC /config/dump oder eine direkte HTTPS/WebDAV-URL abrufen",
+          "config_sync_url": "HTTPS- oder WebDAV-URL für rclone.conf, wenn als Quelle URL gewählt ist",
+          "config_sync_username": "Optionaler Benutzername für die Basis-Authentifizierung der Config-Sync-URL",
+          "config_sync_password": "Optionales Passwort für die Basis-Authentifizierung der Config-Sync-URL",
+          "config_target_path": "Lokaler Zielpfad, an dem die synchronisierte rclone.conf gespeichert wird",
+          "stream_gateway_url": "Basis-URL des verknüpften NGINX Stream Gateways für Medien-Streaming",
+          "stream_gateway_transcode": "Endpunkt /transcode des Gateways für Live-Videowiedergabe in der Media Source nutzen",
+          "panel_enabled": "Cloud-Drive-Panel in der Home Assistant-Seitenleiste anzeigen oder ausblenden",
+          "panel_title": "Beschriftung für den Cloud-Drive-Eintrag in der Seitenleiste",
+          "panel_icon": "Material Design-Symbol (z. B. mdi:google-drive) für den Seitenleisten-Eintrag",
+          "trash_enabled": "Gelöschte Dateien in einen Papierkorb-Ordner verschieben statt dauerhaft zu löschen",
+          "trash_path": "Remote-Ordnerpfad für vorübergehend gelöschte Dateien und Metadaten",
+          "supervisor_mount_name": "Name eines HA Supervisor Network-Storage-Mounts zum automatischen Neuladen bei Trennung"
+        },
         "sections": {
           "github_api": {
             "name": "GitHub API (Optional)",
             "description": "Optionaler GitHub-API-Token für höhere Limits (5.000 Anfr./h). Wenn HA Sentinel installiert und mit GitHub verbunden ist, wird es automatisch genutzt.",
             "data": {
               "github_token": "GitHub Personal Access Token (optionales Override)"
+            },
+            "data_description": {
+              "github_token": "Optionaler GitHub-Token als Override gegenüber HA Sentinel für Release-Prüfungen"
             }
           }
         }
@@ -241,6 +305,13 @@
               "username": "Benutzername",
               "password": "Passwort (leer lassen zum Beibehalten)",
               "verify_ssl": "TLS-Zertifikat prüfen"
+            },
+            "data_description": {
+              "action": "Wählen, ob die automatische Prüfung wiederholt oder geänderte Zugangsdaten gespeichert werden",
+              "url": "Basis-HTTPS- oder HTTP-Server-URL ohne abschließenden Schrägstrich",
+              "username": "Benutzername für die Basis-Authentifizierung am Rclone-Endpunkt",
+              "password": "Neues Passwort; leer lassen, um das gespeicherte Passwort beizubehalten",
+              "verify_ssl": "TLS-Zertifikat des Servers beim Verbinden prüfen"
             }
           },
           "auto_fixed": {
@@ -268,6 +339,10 @@
             "data": {
               "action": "Aktion",
               "low_space_threshold": "Schwellwert für Speicherwarnung (%)"
+            },
+            "data_description": {
+              "action": "Wählen, ob die Quota sofort neu geprüft oder der Warnschwellwert geändert wird",
+              "low_space_threshold": "Freier Speicheranteil, unter dem Warnungen ausgelöst werden (0 deaktiviert)"
             }
           },
           "auto_fixed": {

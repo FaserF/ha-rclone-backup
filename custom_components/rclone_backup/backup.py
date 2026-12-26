@@ -12,7 +12,6 @@ from homeassistant.components.backup import (
     BackupAgent,
     BackupAgentError,
     BackupNotFound,
-    OnProgressCallback,
     suggested_filename,
 )
 from homeassistant.core import HomeAssistant, callback
@@ -20,6 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from .api import RcloneError, RcloneNotFoundError
 from .const import DATA_BACKUP_AGENT_LISTENERS, DATA_COORDINATOR_MAP, DOMAIN
 from .coordinator import RcloneBackupCoordinator
+from .exceptions import OnProgressCallback, format_exception
 
 LOGGER = logging.getLogger(__name__)
 
@@ -92,28 +92,32 @@ class RcloneBackupAgent(BackupAgent):
                 tar_name, open_stream, on_progress=on_progress
             )
         except RcloneError as err:
-            LOGGER.error("Failed to upload backup %s: %s", backup.backup_id, err)
+            err_text = format_exception(err)
+            LOGGER.error("Failed to upload backup %s: %s", backup.backup_id, err_text)
             raise BackupAgentError(
-                f"Failed to upload backup {backup.backup_id}: {err}"
+                f"Failed to upload backup {backup.backup_id}: {err_text}"
             ) from err
 
         try:
             await self._coordinator.client.async_write_bytes(meta_name, meta_bytes)
         except RcloneError as err:
+            err_text = format_exception(err)
             LOGGER.error(
                 "Failed to upload metadata %s for backup %s: %s; cleaning up archive",
                 meta_name,
                 backup.backup_id,
-                err,
+                err_text,
             )
             try:
                 await self._coordinator.client.async_delete(tar_name)
             except RcloneError as cleanup_err:
                 LOGGER.debug(
-                    "Could not remove orphaned archive %s: %s", tar_name, cleanup_err
+                    "Could not remove orphaned archive %s: %s",
+                    tar_name,
+                    format_exception(cleanup_err),
                 )
             raise BackupAgentError(
-                f"Failed to upload backup {backup.backup_id}: {err}"
+                f"Failed to upload backup {backup.backup_id}: {err_text}"
             ) from err
 
         self._coordinator.register_uploaded_backup(backup, tar_name, meta_name)
@@ -125,7 +129,9 @@ class RcloneBackupAgent(BackupAgent):
         try:
             items = await self._coordinator.async_list_cached_backups()
         except RcloneError as err:
-            raise BackupAgentError(f"Failed to list backups: {err}") from err
+            raise BackupAgentError(
+                f"Failed to list backups: {format_exception(err)}"
+            ) from err
         return [backup for backup, _, _ in items]
 
     @override
@@ -152,7 +158,7 @@ class RcloneBackupAgent(BackupAgent):
             raise BackupNotFound(f"Backup {backup_id} not found") from err
         except RcloneError as err:
             raise BackupAgentError(
-                f"Failed to download backup {backup_id}: {err}"
+                f"Failed to download backup {backup_id}: {format_exception(err)}"
             ) from err
 
     @override
@@ -174,7 +180,7 @@ class RcloneBackupAgent(BackupAgent):
             raise BackupNotFound(f"Backup {backup_id} not found") from err
         except RcloneError as err:
             raise BackupAgentError(
-                f"Failed to delete backup {backup_id}: {err}"
+                f"Failed to delete backup {backup_id}: {format_exception(err)}"
             ) from err
 
         self._coordinator.invalidate_backup(backup_id)
@@ -184,7 +190,9 @@ class RcloneBackupAgent(BackupAgent):
         try:
             items = await self._coordinator.async_list_cached_backups()
         except RcloneError as err:
-            raise BackupAgentError(f"Failed to query backups: {err}") from err
+            raise BackupAgentError(
+                f"Failed to query backups: {format_exception(err)}"
+            ) from err
 
         for item in items:
             if item[0].backup_id == backup_id:

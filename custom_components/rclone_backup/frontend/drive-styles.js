@@ -82,14 +82,14 @@ export const DRIVE_STYLES = `
 }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-primary {
-  background: var(--primary-color, #03a9f4);
-  border-color: var(--primary-color, #03a9f4);
+  background: var(--primary-color, #0277bd);
+  border-color: var(--primary-color, #0277bd);
   color: var(--text-primary-color, #fff);
 }
-.btn-primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--primary-color, #03a9f4); }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--primary-color, #0277bd); }
 .btn-danger {
-  background: var(--error-color, #db4437);
-  border-color: var(--error-color, #db4437);
+  background: var(--error-color, #c62828);
+  border-color: var(--error-color, #c62828);
   color: #fff;
 }
 .btn-icon {
@@ -360,8 +360,8 @@ export const DRIVE_STYLES = `
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(245, 158, 11, 0.18);
-  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
 }
 
 .table {
@@ -454,4 +454,26 @@ export const DRIVE_STYLES = `
 .upload-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prog { height: 4px; border-radius: 999px; background: rgba(128,128,128,0.25); overflow: hidden; }
 .prog > div { height: 100%; background: var(--primary-color, #03a9f4); }
+.btn:focus-visible,
+.nav-item:focus-visible,
+.crumb:focus-visible,
+.search-input:focus-visible,
+.search-clear:focus-visible,
+.sort-select:focus-visible,
+.entry-select:focus-visible,
+.card:focus-visible {
+  outline: 2px solid var(--primary-color, #38bdf8);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .card,
+  .preview-img,
+  .sidebar {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 ${DRIVE_MODAL_STYLES}`;

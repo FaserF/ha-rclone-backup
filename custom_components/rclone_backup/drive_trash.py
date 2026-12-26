@@ -20,7 +20,7 @@ from .drive_api import (
     probe_entry,
     sanitize_filename,
 )
-from .exceptions import RcloneError, RcloneNotFoundError
+from .exceptions import RcloneError, RcloneNotFoundError, format_exception
 from .webdav_xml import (
     webdav_download_bytes,
     webdav_ensure_path,
@@ -140,7 +140,7 @@ async def async_restore_trash(
             "Ignoring trash folder cleanup error for %s/%s: %s",
             clean_trash,
             trash_id,
-            exc,
+            format_exception(exc),
         )
     return target_path
 
@@ -184,5 +184,5 @@ async def async_delete_trash_item(
         LOGGER.debug(
             "Metadata sidecar already absent for trash item %s: %s",
             trash_id,
-            exc,
+            format_exception(exc),
         )

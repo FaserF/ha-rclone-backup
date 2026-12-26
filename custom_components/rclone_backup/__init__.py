@@ -38,6 +38,7 @@ from .const import (
 from .coordinator import RcloneBackupCoordinator, RcloneConfigEntry
 from .http_views import async_register_http_views
 from .panel import async_sync_panel
+from .pii_migration import async_sanitize_entry_and_registry
 from .repairs import (
     ISSUE_SETUP_FAILED,
     async_clear_repair_issues,
@@ -82,6 +83,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bool:
     """Set up Rclone Backup from a config entry."""
+    await async_sanitize_entry_and_registry(hass, entry, "Rclone Backup")
     entry_setup_issue_id = f"{ISSUE_SETUP_FAILED}_{entry.entry_id}"
     try:
         await async_setup_services(hass)

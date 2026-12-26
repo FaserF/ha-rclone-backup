@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import json
 import logging
 import ssl
 from collections.abc import AsyncIterator, Callable, Coroutine
@@ -12,24 +11,51 @@ from typing import Any
 from urllib.parse import quote
 
 import aiohttp
-from homeassistant.components.backup import OnProgressCallback
 
 from .const import (
     REQUEST_TIMEOUT_SECONDS,
     RETRYABLE_HTTP_STATUSES,
     UPLOAD_MAX_ATTEMPTS,
 )
-from .exceptions import RcloneAuthError as RcloneAuthError
-from .exceptions import RcloneConnectionError as RcloneConnectionError
-from .exceptions import RcloneError as RcloneError
-from .exceptions import RcloneNotFoundError as RcloneNotFoundError
-from .exceptions import ResponseStreamIterator as ResponseStreamIterator
-from .models import RcloneQuotaData
-from .webdav_stream import async_open_url_stream, async_put_stream
-from .webdav_xml import (
-    parse_propfind_files,
-    to_int_or_none,
+from .exceptions import (
+    OnProgressCallback as OnProgressCallback,
 )
+from .exceptions import (
+    RcloneAuthError as RcloneAuthError,
+)
+from .exceptions import (
+    RcloneConnectionError as RcloneConnectionError,
+)
+from .exceptions import (
+    RcloneError as RcloneError,
+)
+from .exceptions import (
+    RcloneNotFoundError as RcloneNotFoundError,
+)
+from .exceptions import (
+    ResponseStreamIterator as ResponseStreamIterator,
+)
+from .exceptions import (
+    format_exception,
+)
+from .models import RcloneQuotaData
+from .rclone_rc import (
+    async_get_quota as _rc_get_quota,
+)
+from .rclone_rc import (
+    async_get_version as _rc_get_version,
+)
+from .rclone_rc import (
+    async_rc_post as _rc_post,
+)
+from .rclone_rc import (
+    async_resolve_rc_fs as _rc_resolve_fs,
+)
+from .rclone_rc import (
+    normalize_rc_prefix as _normalize_rc_prefix,
+)
+from .webdav_stream import async_open_url_stream, async_put_stream
+from .webdav_xml import parse_propfind_files
 
 LOGGER = logging.getLogger(__name__)
 
@@ -44,11 +70,6 @@ _RETRYABLE_CONNECT_ERRORS = (
 def _normalize_subpath(path: str) -> str:
     cleaned = "/" + "/".join(part for part in path.split("/") if part and part != ".")
     return cleaned if cleaned != "/" else "/"
-
-
-def _normalize_rc_prefix(rc_path: str) -> str:
-    stripped = "/".join(part for part in rc_path.split("/") if part)
-    return f"/{stripped}" if stripped else ""
 
 
 class RcloneApiClient:
@@ -105,7 +126,7 @@ class RcloneApiClient:
         LOGGER.warning(
             "Primary connection to %s failed (%s); falling back to IPv4",
             self._base_url,
-            exc,
+            format_exception(exc),
         )
         return True
 
@@ -213,12 +234,12 @@ class RcloneApiClient:
                         url,
                         attempt + 1,
                         max_attempts,
-                        exc,
+                        format_exception(exc),
                     )
                     await asyncio.sleep(attempt + 1)
                     continue
                 raise RcloneConnectionError(
-                    f"Connection failed for {method} {url}: {exc}"
+                    f"Connection failed for {method} {url}: {format_exception(exc)}"
                 ) from exc
         raise RcloneConnectionError(f"Connection failed for {method} {url}")
 
@@ -263,93 +284,27 @@ class RcloneApiClient:
         return await self.async_get_quota()
 
     async def _resolve_rc_fs(self) -> str | None:
-        if self._remote_name:
-            return (
-                self._remote_name
-                if self._remote_name.endswith(":")
-                else f"{self._remote_name}:"
-            )
-        if self._resolved_remote:
-            return self._resolved_remote
-        status, _, body = await self._request(
-            "POST", self._rc_url("config/listremotes"), json_body={}
+        resolved = await _rc_resolve_fs(
+            self._request, self._rc_url, self._remote_name, self._resolved_remote
         )
-        if status != 200:
-            return None
-        try:
-            import json
-
-            remotes = json.loads(body.decode("utf-8")).get("remotes") or []
-            if remotes:
-                first = str(remotes[0])
-                self._resolved_remote = first if first.endswith(":") else f"{first}:"
-                return self._resolved_remote
-        except (ValueError, UnicodeDecodeError):
-            return None
-        return None
+        if resolved and not self._remote_name:
+            self._resolved_remote = resolved
+        return resolved
 
     async def async_get_quota(self) -> RcloneQuotaData | None:
         """Query Rclone RC `/operations/about` JSON API for pool quota metrics."""
         if not self._rc_enabled:
             return None
-
         target_fs = self._remote_name or self._resolved_remote or ""
-        req_body: dict[str, Any] = (
-            {"fs": target_fs if target_fs.endswith(":") else f"{target_fs}:"}
-            if target_fs
-            else {}
-        )
-        status, _, body = await self._request(
-            "POST", self._rc_url("operations/about"), json_body=req_body
-        )
-        if status == 400 and not target_fs:
-            discovered = await self._resolve_rc_fs()
-            if discovered:
-                status, _, body = await self._request(
-                    "POST",
-                    self._rc_url("operations/about"),
-                    json_body={"fs": discovered},
-                )
-        if status in (400, 404, 405, 501):
-            return None
-        if status >= 400:
-            raise RcloneConnectionError(
-                f"Rclone RC operations/about failed with HTTP {status}"
-            )
-        try:
-            import json
-
-            payload = json.loads(body.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError) as exc:
-            raise RcloneConnectionError(
-                f"Invalid JSON from Rclone RC operations/about: {exc}"
-            ) from exc
-
-        return RcloneQuotaData(
-            total=to_int_or_none(payload.get("total")),
-            used=to_int_or_none(payload.get("used")),
-            free=to_int_or_none(payload.get("free")),
-            trashed=to_int_or_none(payload.get("trashed")),
-            other=to_int_or_none(payload.get("other")),
+        return await _rc_get_quota(
+            self._request, self._rc_url, self._resolve_rc_fs, target_fs
         )
 
     async def async_get_version(self) -> str | None:
         """Query Rclone RC `/core/version` for Rclone server version string."""
         if not self._rc_enabled:
             return None
-        status, _, body = await self._request(
-            "POST", self._rc_url("core/version"), json_body={}
-        )
-        if status != 200:
-            return None
-        try:
-            import json
-
-            payload = json.loads(body.decode("utf-8"))
-            ver = payload.get("version")
-            return str(ver) if ver else None
-        except (ValueError, UnicodeDecodeError):
-            return None
+        return await _rc_get_version(self._request, self._rc_url)
 
     async def async_list_files(self) -> dict[str, int]:
         """List non-directory filenames and byte sizes in the backup folder."""
@@ -526,22 +481,7 @@ class RcloneApiClient:
         self, endpoint: str, json_body: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         """Execute an Rclone RC JSON POST call and return the parsed dict."""
-        status, _, body = await self._request(
-            "POST", self._rc_url(endpoint), json_body=json_body or {}
-        )
-        if status >= 400:
-            raise RcloneConnectionError(
-                f"Rclone RC {endpoint} failed with HTTP {status}"
-            )
-        try:
-            payload = json.loads(body.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError) as exc:
-            raise RcloneConnectionError(
-                f"Invalid JSON from Rclone RC {endpoint}: {exc}"
-            ) from exc
-        if not isinstance(payload, dict):
-            raise RcloneConnectionError(f"Unexpected RC {endpoint} response type")
-        return payload
+        return await _rc_post(self._request, self._rc_url, endpoint, json_body)
 
 
 def _parse_propfind_files(xml_bytes: bytes, target_dir: str) -> dict[str, int]:

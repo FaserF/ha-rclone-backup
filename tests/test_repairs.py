@@ -46,7 +46,7 @@ async def test_connection_repair_flow_auto_fixes(
     )
 
     with patch(
-        "custom_components.rclone_backup.repairs.RcloneApiClient",
+        "custom_components.rclone_backup.repairs_flows.RcloneApiClient",
         autospec=True,
     ) as mock_cls:
         client = mock_cls.return_value
@@ -81,7 +81,7 @@ async def test_connection_repair_flow_manual_update_on_failure(
     await hass.async_block_till_done()
 
     with patch(
-        "custom_components.rclone_backup.repairs.RcloneApiClient",
+        "custom_components.rclone_backup.repairs_flows.RcloneApiClient",
         autospec=True,
     ) as mock_cls:
         client = mock_cls.return_value

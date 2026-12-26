@@ -7,6 +7,7 @@ import asyncio
 import inspect
 import logging
 from collections.abc import Callable, Coroutine
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -54,12 +55,12 @@ class ProgressFlowMixin:
 
             self._progress_task = self.hass.async_create_task(_runner(), name)
             if fast_timeout > 0:
+                next_step: NextStep | None = None
                 try:
-                    next_step = await asyncio.wait_for(
-                        asyncio.shield(self._progress_task), timeout=fast_timeout
-                    )
-                except TimeoutError:
-                    pass
+                    with suppress(TimeoutError):
+                        next_step = await asyncio.wait_for(
+                            asyncio.shield(self._progress_task), timeout=fast_timeout
+                        )
                 except Exception as exc:  # noqa: BLE001
                     self._progress_task = None
                     handler, self._progress_on_error = self._progress_on_error, None
@@ -68,7 +69,7 @@ class ProgressFlowMixin:
                         return await res if inspect.isawaitable(res) else res
                     _LOGGER.exception("The %s step failed", name)
                     return self.async_abort(reason="unknown")
-                else:
+                if next_step is not None:
                     self._progress_task = None
                     self._progress_on_error = None
                     return await _invoke_next_step(next_step)

@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant
 
 from .api import RcloneApiClient, RcloneError
 from .const import CONFIG_SOURCE_RC, CONFIG_SOURCE_URL, REQUEST_TIMEOUT_SECONDS
+from .exceptions import format_exception
 from .models import ConfigSyncStatus
 
 LOGGER = logging.getLogger(__name__)
@@ -176,7 +177,8 @@ class RcloneConfigSyncManager:
                 last_sync=now_iso,
             )
         except (RcloneError, aiohttp.ClientError, OSError, ValueError) as exc:
-            LOGGER.warning("rclone.conf sync failed: %s", exc)
+            err_text = format_exception(exc)
+            LOGGER.warning("rclone.conf sync failed: %s", err_text)
             self._last_status = ConfigSyncStatus(
                 enabled=self.enabled,
                 status="error",
@@ -185,6 +187,6 @@ class RcloneConfigSyncManager:
                 remotes_count=self._last_status.remotes_count,
                 config_hash=self._last_status.config_hash,
                 last_sync=now_iso,
-                last_error=str(exc),
+                last_error=err_text,
             )
         return self._last_status

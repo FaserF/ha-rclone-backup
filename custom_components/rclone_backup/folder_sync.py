@@ -32,6 +32,7 @@ from .webdav_xml import (
 
 if TYPE_CHECKING:
     from .api import RcloneApiClient
+from .exceptions import format_exception
 
 LOGGER = logging.getLogger(__name__)
 
@@ -243,8 +244,9 @@ class RcloneFolderSyncManager:
                 bytes_synced=bytes_synced,
                 last_sync=now_iso,
             )
-        except (OSError, ValueError, RcloneCryptoError, Exception) as exc:
-            LOGGER.warning("Folder sync failed: %s", exc)
+        except (OSError, ValueError, RcloneCryptoError, Exception) as exc:  # noqa: BLE001
+            err_text = format_exception(exc)
+            LOGGER.warning("Folder sync failed: %s", err_text)
             self._last_status = FolderSyncStatus(
                 enabled=self.enabled,
                 status="error",
@@ -255,6 +257,6 @@ class RcloneFolderSyncManager:
                 files_synced=files_synced,
                 bytes_synced=bytes_synced,
                 last_sync=now_iso,
-                last_error=str(exc),
+                last_error=err_text,
             )
         return self._last_status

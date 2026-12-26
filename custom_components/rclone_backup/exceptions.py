@@ -2,10 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from typing import Any
 
 import aiohttp
 from homeassistant.helpers.aiohttp_client import ChunkAsyncStreamIterator
+
+try:
+    from homeassistant.components.backup import OnProgressCallback
+except ImportError:  # pragma: no cover - HA <2026.x compat
+    OnProgressCallback = Callable[..., Any]  # type: ignore[misc,assignment]
+
+
+def format_exception(exc: BaseException) -> str:
+    """Return a non-empty exception string even when str(exc) is blank."""
+    msg = str(exc).strip()
+    return f"{type(exc).__name__}: {msg}" if msg else type(exc).__name__
 
 
 class RcloneError(Exception):
@@ -50,3 +62,14 @@ class ResponseStreamIterator(AsyncIterator[bytes]):
         if not self._closed:
             self._closed = True
             self._response.release()
+
+
+__all__ = [
+    "OnProgressCallback",
+    "RcloneAuthError",
+    "RcloneConnectionError",
+    "RcloneError",
+    "RcloneNotFoundError",
+    "ResponseStreamIterator",
+    "format_exception",
+]

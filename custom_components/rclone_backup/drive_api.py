@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from .api import RcloneConnectionError, RcloneError, RcloneNotFoundError
+from .exceptions import format_exception
 from .webdav_xml import (
     WebDavEntry,
     parse_propfind_entries,
@@ -405,7 +406,7 @@ async def async_search(
             except RcloneError as exc:
                 LOGGER.debug(
                     "RC operations/list search failed; falling back to WebDAV BFS: %s",
-                    exc,
+                    format_exception(exc),
                 )
 
     # Fallback: depth-limited WebDAV BFS

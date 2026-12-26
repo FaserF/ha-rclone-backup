@@ -52,6 +52,7 @@ from .const import (
     DEFAULT_SYNC_DIRECTION,
     DOMAIN,
 )
+from .exceptions import format_exception
 from .folder_sync import RcloneFolderSyncManager
 from .models import (
     ConfigSyncStatus,
@@ -218,7 +219,11 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
                 raw_meta = await self.client.async_read_text(meta_name)
                 backup = AgentBackup.from_dict(json.loads(raw_meta))
             except (RcloneError, ValueError, KeyError, TypeError) as exc:
-                LOGGER.warning("Skipping invalid metadata file %s: %s", meta_name, exc)
+                LOGGER.warning(
+                    "Skipping invalid metadata file %s: %s",
+                    meta_name,
+                    format_exception(exc),
+                )
                 continue
 
             item = (backup, tar_name, meta_name)
@@ -255,7 +260,7 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
                 self.config_entry.title,
                 None,
                 self.low_space_threshold,
-                connection_error=str(err),
+                connection_error=format_exception(err),
             )
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN,
@@ -263,18 +268,19 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
                 translation_placeholders={"url": self.config_entry.data[CONF_URL]},
             ) from err
         except RcloneError as err:
+            err_text = format_exception(err)
             async_sync_repair_issues(
                 self.hass,
                 self.config_entry.entry_id,
                 self.config_entry.title,
                 None,
                 self.low_space_threshold,
-                connection_error=str(err),
+                connection_error=err_text,
             )
             raise UpdateFailedUnreachable(
                 translation_domain=DOMAIN,
                 translation_key="connection_failed",
-                translation_placeholders={"error": str(err)},
+                translation_placeholders={"error": err_text},
             ) from err
 
         backups_size = sum(
@@ -374,4 +380,8 @@ class RcloneBackupCoordinator(DataUpdateCoordinator[RcloneStatusData]):
                         rel_resp.status,
                     )
         except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
-            LOGGER.debug("Supervisor mount check failed for '%s': %s", mount_name, exc)
+            LOGGER.debug(
+                "Supervisor mount check failed for '%s': %s",
+                mount_name,
+                format_exception(exc),
+            )

@@ -8,7 +8,6 @@ from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any
 
 import aiohttp
-from homeassistant.components.backup import OnProgressCallback
 
 from .const import (
     RETRYABLE_HTTP_STATUSES,
@@ -17,10 +16,12 @@ from .const import (
     UPLOAD_TIMEOUT_SECONDS,
 )
 from .exceptions import (
+    OnProgressCallback,
     RcloneAuthError,
     RcloneConnectionError,
     RcloneNotFoundError,
     ResponseStreamIterator,
+    format_exception,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -104,12 +105,12 @@ async def async_put_stream(
                     uploaded,
                     attempt + 1,
                     max_attempts,
-                    exc,
+                    format_exception(exc),
                 )
                 await asyncio.sleep(min(60, 5 * (2**attempt)))
                 continue
             raise RcloneConnectionError(
-                f"Upload stream failed for {label}: {exc}"
+                f"Upload stream failed for {label}: {format_exception(exc)}"
             ) from exc
     return uploaded
 
@@ -146,7 +147,7 @@ async def async_open_url_stream(
             if attempt == 0 and ipv4_fallback_cb(exc):
                 continue
             raise RcloneConnectionError(
-                f"Download stream failed for {label}: {exc}"
+                f"Download stream failed for {label}: {format_exception(exc)}"
             ) from exc
     assert resp is not None
 

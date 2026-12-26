@@ -143,6 +143,13 @@ export const DRIVE_MODAL_STYLES = `
 .cat-archive { color: #fb923c; }
 .cat-file { color: #9ca3af; }
 
+.input:focus-visible,
+.folder-row:focus-visible,
+.preview-nav:focus-visible {
+  outline: 2px solid var(--primary-color, #38bdf8);
+  outline-offset: 2px;
+}
+
 @media (max-width: 820px) {
   .shell { grid-template-columns: 1fr; }
   .sidebar {
