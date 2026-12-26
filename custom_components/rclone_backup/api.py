@@ -126,7 +126,7 @@ class RcloneApiClient:
         LOGGER.warning(
             "Primary connection to %s failed (%s); falling back to IPv4",
             self._base_url,
-            format_exception(exc),
+            f"{type(exc).__name__}: {exc}" if exc else type(exc).__name__,
         )
         return True
 
@@ -234,12 +234,12 @@ class RcloneApiClient:
                         url,
                         attempt + 1,
                         max_attempts,
-                        format_exception(exc),
+                        f"{type(exc).__name__}: {exc}" if exc else type(exc).__name__,
                     )
                     await asyncio.sleep(attempt + 1)
                     continue
                 raise RcloneConnectionError(
-                    f"Connection failed for {method} {url}: {format_exception(exc)}"
+                    f"Connection failed for {method} {url}: {f'{type(exc).__name__}: {exc}' if exc else type(exc).__name__}"
                 ) from exc
         raise RcloneConnectionError(f"Connection failed for {method} {url}")
 
