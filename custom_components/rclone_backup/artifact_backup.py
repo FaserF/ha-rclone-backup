@@ -36,7 +36,19 @@ from .webdav_xml import parse_propfind_files
 _LOGGER = logging.getLogger(__name__)
 _UPLOADED_KEYS_KEY = f"{DOMAIN}.uploaded_artifact_keys"
 _ALLOWED_BACKUP_ROOTS = ("backups", ".faserf_update")
+_BLOCKED_SECRET_NAMES = frozenset(
+    {"secrets.yaml", "secrets.yml", "secrets.fake.yaml", ".env", "rclone.conf"}
+)
+_BLOCKED_SECRET_SUFFIXES = (".env", ".pem", ".key", ".p12", ".pfx", ".tmp", ".metadata.json")
 _CHUNK_SIZE = 256 * 1024
+
+
+def _is_blocked_artifact(path: Path) -> bool:
+    """Return True for filenames that must never be auto-offloaded as integration backups."""
+    low = path.name.lower()
+    if low in _BLOCKED_SECRET_NAMES or low.startswith(("id_rsa", "id_ed25519", "secrets.")):
+        return True
+    return low.endswith(_BLOCKED_SECRET_SUFFIXES)
 
 
 def _resolve_coordinator(hass: HomeAssistant, entry_id: str | None = None) -> Any:
@@ -62,6 +74,10 @@ def _validate_artifact_path(hass: HomeAssistant, raw_path: str) -> Path:
         )
     if not candidate.is_file():
         raise HomeAssistantError(f"Backup artifact not found: {raw_path}")
+    if _is_blocked_artifact(candidate):
+        raise HomeAssistantError(
+            f"Refusing to upload sensitive/blocked file as backup artifact: {candidate.name}"
+        )
     return candidate
 
 
@@ -312,18 +328,21 @@ async def async_sync_integration_backups(
     def _scan() -> list[tuple[str, Path]]:
         found: list[tuple[str, Path]] = []
         for sub in sorted(backups_root.iterdir()):
-            if not sub.is_dir():
+            if not sub.is_dir() or sub.name.startswith("pre_overhaul"):
                 continue
             if allowed and sub.name not in allowed:
                 continue
             for item in sorted(sub.iterdir()):
-                if item.is_file() and not item.name.endswith((".tmp", ".metadata.json")):
+                if item.is_file() and not _is_blocked_artifact(item):
                     found.append((sub.name, item))
         return found
 
     entries = await hass.async_add_executor_job(_scan)
     remote_cache: dict[str, dict[str, int]] = {}
     for dom, fpath in entries:
+        if not fpath.is_file():
+            skipped += 1
+            continue
         remote_dir = _normalize_subpath(f"{remote_subpath.rstrip('/')}/{_sanitize_segment(dom)}")
         if remote_dir not in remote_cache:
             try:
