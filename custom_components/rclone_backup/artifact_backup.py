@@ -73,7 +73,7 @@ def _sanitize_segment(value: str, fallback: str = "integration") -> str:
 
 
 async def _ensure_remote_dir(client: RcloneApiClient, remote_dir: str) -> None:
-    """Recursively ensure WebDAV directory hierarchy exists via MKCOL."""
+    """Recursively ensure WebDAV directory hierarchy exists (PROPFIND first, then MKCOL)."""
     clean = _normalize_subpath(remote_dir)
     if clean == "/":
         return
@@ -82,9 +82,21 @@ async def _ensure_remote_dir(client: RcloneApiClient, remote_dir: str) -> None:
     for part in parts:
         current += f"/{part}"
         url = f"{client._base_url}{quote(current, safe='/')}/"
+        probe, _, _ = await client.async_request_raw(
+            "PROPFIND", url, headers={"Depth": "0"}
+        )
+        if probe in (200, 207):
+            continue
         status, _, _ = await client.async_request_raw("MKCOL", url)
-        if status not in (200, 201, 204, 301, 405):
-            raise RcloneError(f"MKCOL {current} failed with HTTP {status}")
+        if status in (200, 201, 204, 301, 405):
+            continue
+        if status == 423:
+            recheck, _, _ = await client.async_request_raw(
+                "PROPFIND", url, headers={"Depth": "0"}
+            )
+            if recheck in (200, 207):
+                continue
+        raise RcloneError(f"MKCOL {current} failed with HTTP {status}")
 
 
 async def _list_remote_dir(client: RcloneApiClient, remote_dir: str) -> dict[str, int]:
@@ -104,6 +116,11 @@ async def _list_remote_dir(client: RcloneApiClient, remote_dir: str) -> dict[str
 async def _bytes_stream(payload: bytes) -> AsyncIterator[bytes]:
     for i in range(0, len(payload), _CHUNK_SIZE):
         yield payload[i : i + _CHUNK_SIZE]
+
+
+async def _open_bytes_stream(payload: bytes) -> AsyncIterator[bytes]:
+    """Coroutine factory returning an async byte stream (matches webdav_stream contract)."""
+    return _bytes_stream(payload)
 
 
 def _prune_local_dir(
@@ -217,7 +234,7 @@ async def async_upload_backup_artifact(
 
     await _ensure_remote_dir(client, remote_dir)
     await client.async_upload_path_stream(
-        remote_path, lambda: _bytes_stream(payload), max_attempts=2
+        remote_path, lambda: _open_bytes_stream(payload), max_attempts=2
     )
     meta_body = json.dumps(
         {
@@ -233,7 +250,7 @@ async def async_upload_backup_artifact(
     ).encode("utf-8")
     await client.async_upload_path_stream(
         f"{remote_path}.metadata.json",
-        lambda: _bytes_stream(meta_body),
+        lambda: _open_bytes_stream(meta_body),
         content_type="application/json",
     )
 

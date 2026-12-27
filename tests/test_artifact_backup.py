@@ -48,7 +48,8 @@ def _make_coord(entry_id: str = "entry1", *, encrypt: bool = False) -> MagicMock
 
     async def _put(path: str, open_stream: object, **kwargs: object) -> int:
         chunks = []
-        async for chunk in open_stream():  # type: ignore[operator]
+        stream = await open_stream()  # type: ignore[operator]
+        async for chunk in stream:
             chunks.append(chunk)
         raw = b"".join(chunks)
         client.uploaded[path.rsplit("/", 1)[-1]] = raw
