@@ -13,6 +13,7 @@ from homeassistant.helpers import selector
 
 from .config_flow_base import BaseOptionsFlow
 from .const import (
+    CONF_AUTO_OFFLOAD_INTEGRATION_BACKUPS,
     CONF_CLIENT_ENCRYPTION_ENABLED,
     CONF_CONFIG_SYNC_ENABLED,
     CONF_CONFIG_SYNC_PASSWORD,
@@ -22,6 +23,10 @@ from .const import (
     CONF_CONFIG_TARGET_PATH,
     CONF_ENCRYPTION_PASSWORD,
     CONF_FOLDER_SYNC_ENABLED,
+    CONF_INTEGRATION_BACKUP_LOCAL_KEEP,
+    CONF_INTEGRATION_BACKUP_MODE,
+    CONF_INTEGRATION_BACKUP_REMOTE_PATH,
+    CONF_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS,
     CONF_LOCAL_SYNC_PATH,
     CONF_LOW_SPACE_THRESHOLD,
     CONF_PANEL_ENABLED,
@@ -36,12 +41,17 @@ from .const import (
     CONF_TRASH_ENABLED,
     CONF_TRASH_PATH,
     CONFIG_SOURCES,
+    DEFAULT_AUTO_OFFLOAD_INTEGRATION_BACKUPS,
     DEFAULT_CLIENT_ENCRYPTION_ENABLED,
     DEFAULT_CONFIG_SYNC_ENABLED,
     DEFAULT_CONFIG_SYNC_SOURCE,
     DEFAULT_CONFIG_SYNC_URL,
     DEFAULT_CONFIG_TARGET_PATH,
     DEFAULT_FOLDER_SYNC_ENABLED,
+    DEFAULT_INTEGRATION_BACKUP_LOCAL_KEEP,
+    DEFAULT_INTEGRATION_BACKUP_MODE,
+    DEFAULT_INTEGRATION_BACKUP_REMOTE_PATH,
+    DEFAULT_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS,
     DEFAULT_LOCAL_SYNC_PATH,
     DEFAULT_LOW_SPACE_THRESHOLD,
     DEFAULT_PANEL_ENABLED,
@@ -53,6 +63,7 @@ from .const import (
     DEFAULT_SYNC_DIRECTION,
     DEFAULT_TRASH_ENABLED,
     DEFAULT_TRASH_PATH,
+    INTEGRATION_BACKUP_MODES,
     SYNC_DIRECTIONS,
 )
 
@@ -202,6 +213,46 @@ class RcloneBackupOptionsFlow(BaseOptionsFlow):
                             CONF_SUPERVISOR_MOUNT_NAME, DEFAULT_SUPERVISOR_MOUNT_NAME
                         ),
                     ): str,
+                    vol.Optional(
+                        CONF_AUTO_OFFLOAD_INTEGRATION_BACKUPS,
+                        default=opts.get(
+                            CONF_AUTO_OFFLOAD_INTEGRATION_BACKUPS,
+                            DEFAULT_AUTO_OFFLOAD_INTEGRATION_BACKUPS,
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_INTEGRATION_BACKUP_REMOTE_PATH,
+                        default=opts.get(
+                            CONF_INTEGRATION_BACKUP_REMOTE_PATH,
+                            DEFAULT_INTEGRATION_BACKUP_REMOTE_PATH,
+                        ),
+                    ): str,
+                    vol.Optional(
+                        CONF_INTEGRATION_BACKUP_MODE,
+                        default=opts.get(
+                            CONF_INTEGRATION_BACKUP_MODE,
+                            DEFAULT_INTEGRATION_BACKUP_MODE,
+                        ),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=list(INTEGRATION_BACKUP_MODES),
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_INTEGRATION_BACKUP_LOCAL_KEEP,
+                        default=opts.get(
+                            CONF_INTEGRATION_BACKUP_LOCAL_KEEP,
+                            DEFAULT_INTEGRATION_BACKUP_LOCAL_KEEP,
+                        ),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=0, max=50)),
+                    vol.Optional(
+                        CONF_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS,
+                        default=opts.get(
+                            CONF_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS,
+                            DEFAULT_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS,
+                        ),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=0, max=3650)),
                 }
             ),
         )

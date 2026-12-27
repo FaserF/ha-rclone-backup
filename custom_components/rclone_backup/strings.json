@@ -160,7 +160,12 @@
           "panel_icon": "Sidebar Panel Icon",
           "trash_enabled": "Move Deleted Files to Soft-Trash Folder",
           "trash_path": "Soft-Trash Folder Path on Remote",
-          "supervisor_mount_name": "Auto-Reload HA Supervisor Network Storage Mount Name (optional)"
+          "supervisor_mount_name": "Auto-Reload HA Supervisor Network Storage Mount Name (optional)",
+          "auto_offload_integration_backups": "Auto-offload integration backups",
+          "integration_backup_remote_path": "Integration backup remote path",
+          "integration_backup_mode": "Integration backup offload mode",
+          "integration_backup_local_keep": "Local backups to keep (smart_offload)",
+          "integration_backup_remote_retention_days": "Remote backup retention (days)"
         },
         "data_description": {
           "scan_interval": "How often pool quota and remote backup inventory are polled (minimum 60 seconds)",
@@ -184,7 +189,12 @@
           "panel_icon": "Material Design icon (e.g. mdi:google-drive) for the sidebar panel entry",
           "trash_enabled": "Move deleted files to a soft-trash directory instead of deleting permanently",
           "trash_path": "Remote directory path used to store soft-deleted files and metadata",
-          "supervisor_mount_name": "Name of a Home Assistant Supervisor network storage mount to reload if disconnected"
+          "supervisor_mount_name": "Name of a Home Assistant Supervisor network storage mount to reload if disconnected",
+          "auto_offload_integration_backups": "Automatically upload backups emitted by FaserF integrations (faserf_backup_created) to Rclone",
+          "integration_backup_remote_path": "Base WebDAV directory for offloaded integration backups",
+          "integration_backup_mode": "mirror keeps all local copies; smart_offload keeps newest N locally; full_offload deletes local after verification",
+          "integration_backup_local_keep": "Number of newest local backup files retained per integration before offloading",
+          "integration_backup_remote_retention_days": "Maximum age in days for remote integration backups (0 disables pruning)"
         },
         "sections": {
           "github_api": {
@@ -395,6 +405,14 @@
           "description": "Optional specific Rclone Backup entry to refresh."
         }
       }
+    },
+    "upload_backup_artifact": {
+      "name": "Upload backup artifact",
+      "description": "Upload a local integration backup file to Rclone and apply the offload policy."
+    },
+    "sync_integration_backups": {
+      "name": "Sync integration backups",
+      "description": "Scan /config/backups and offload unsynced integration backup files to Rclone."
     }
   }
 }

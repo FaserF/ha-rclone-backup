@@ -21,14 +21,28 @@ from homeassistant.helpers.aiohttp_client import (
 from homeassistant.helpers.typing import ConfigType
 
 from .api import RcloneApiClient
+from .artifact_backup import (
+    _UPLOADED_KEYS_KEY,
+    async_upload_backup_artifact,
+)
 from .backup import async_notify_backup_listeners
 from .const import (
+    CONF_AUTO_OFFLOAD_INTEGRATION_BACKUPS,
     CONF_BACKUP_PATH,
+    CONF_INTEGRATION_BACKUP_LOCAL_KEEP,
+    CONF_INTEGRATION_BACKUP_MODE,
+    CONF_INTEGRATION_BACKUP_REMOTE_PATH,
+    CONF_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS,
     CONF_RC_ENABLED,
     CONF_RC_PATH,
     CONF_REMOTE_NAME,
     DATA_COORDINATOR_MAP,
+    DEFAULT_AUTO_OFFLOAD_INTEGRATION_BACKUPS,
     DEFAULT_BACKUP_PATH,
+    DEFAULT_INTEGRATION_BACKUP_LOCAL_KEEP,
+    DEFAULT_INTEGRATION_BACKUP_MODE,
+    DEFAULT_INTEGRATION_BACKUP_REMOTE_PATH,
+    DEFAULT_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS,
     DEFAULT_RC_ENABLED,
     DEFAULT_RC_PATH,
     DEFAULT_REMOTE_NAME,
@@ -49,6 +63,8 @@ from .services import (
     SERVICE_REFRESH,
     SERVICE_SYNC_CONFIG,
     SERVICE_SYNC_FOLDER,
+    SERVICE_SYNC_INTEGRATION_BACKUPS,
+    SERVICE_UPLOAD_BACKUP_ARTIFACT,
     async_setup_services,
 )
 
@@ -136,6 +152,61 @@ async def async_setup_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> bo
     else:
         async_clear_setup_issue(hass, issue_id=entry_setup_issue_id)
     async_notify_backup_listeners(hass)
+    if entry.options.get(
+        CONF_AUTO_OFFLOAD_INTEGRATION_BACKUPS, DEFAULT_AUTO_OFFLOAD_INTEGRATION_BACKUPS
+    ):
+        async def _on_backup_created(event: object) -> None:
+            data = getattr(event, "data", None) or {}
+            if not isinstance(data, dict) or data.get("cloud_native"):
+                return
+            fpath = str(data.get("path") or "").strip()
+            dom = str(data.get("domain") or "").strip()
+            fname = str(data.get("filename") or "").strip()
+            sha = str(data.get("sha256") or "").strip()
+            if not fpath or not dom:
+                return
+            dedup_key = f"{dom}:{fname}:{sha[:12]}"
+            if dedup_key in hass.data.get(_UPLOADED_KEYS_KEY, set()):
+                return
+            try:
+                await async_upload_backup_artifact(
+                    hass,
+                    file_path=fpath,
+                    domain=dom,
+                    entry_id=entry.entry_id,
+                    remote_subpath=str(
+                        entry.options.get(
+                            CONF_INTEGRATION_BACKUP_REMOTE_PATH,
+                            DEFAULT_INTEGRATION_BACKUP_REMOTE_PATH,
+                        )
+                    ),
+                    mode=str(
+                        entry.options.get(
+                            CONF_INTEGRATION_BACKUP_MODE,
+                            DEFAULT_INTEGRATION_BACKUP_MODE,
+                        )
+                    ),
+                    local_keep_count=int(
+                        entry.options.get(
+                            CONF_INTEGRATION_BACKUP_LOCAL_KEEP,
+                            DEFAULT_INTEGRATION_BACKUP_LOCAL_KEEP,
+                        )
+                    ),
+                    remote_retention_days=int(
+                        entry.options.get(
+                            CONF_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS,
+                            DEFAULT_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS,
+                        )
+                    ),
+                    sha256=sha or None,
+                    metadata=data.get("metadata") if isinstance(data.get("metadata"), dict) else None,
+                )
+            except Exception as err:
+                _LOGGER.warning("Auto-offload of %s/%s failed: %s", dom, fname, err)
+
+        entry.async_on_unload(
+            hass.bus.async_listen("faserf_backup_created", _on_backup_created)
+        )
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     entry.async_create_background_task(
         hass,
@@ -157,7 +228,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: RcloneConfigEntry) -> b
         await async_sync_panel(hass)
         async_notify_backup_listeners(hass)
         if not coordinators:
-            for svc in (SERVICE_REFRESH, SERVICE_SYNC_FOLDER, SERVICE_SYNC_CONFIG):
+            for svc in (
+                SERVICE_REFRESH,
+                SERVICE_SYNC_FOLDER,
+                SERVICE_SYNC_CONFIG,
+                SERVICE_UPLOAD_BACKUP_ARTIFACT,
+                SERVICE_SYNC_INTEGRATION_BACKUPS,
+            ):
                 if hass.services.has_service(DOMAIN, svc):
                     hass.services.async_remove(DOMAIN, svc)
     return unload_ok

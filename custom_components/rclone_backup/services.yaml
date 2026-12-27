@@ -19,3 +19,79 @@ sync_config:
       selector:
         config_entry:
           integration: rclone_backup
+upload_backup_artifact:
+  fields:
+    file_path:
+      required: true
+      selector:
+        text:
+    domain:
+      required: true
+      selector:
+        text:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: rclone_backup
+    remote_subpath:
+      required: false
+      default: "/backups/integrations"
+      selector:
+        text:
+    mode:
+      required: false
+      default: "smart_offload"
+      selector:
+        select:
+          options: ["mirror", "smart_offload", "full_offload"]
+    local_keep_count:
+      required: false
+      default: 2
+      selector:
+        number:
+          min: 0
+          max: 50
+    remote_retention_days:
+      required: false
+      default: 90
+      selector:
+        number:
+          min: 0
+          max: 3650
+sync_integration_backups:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: rclone_backup
+    domains:
+      required: false
+      selector:
+        object:
+    remote_subpath:
+      required: false
+      default: "/backups/integrations"
+      selector:
+        text:
+    mode:
+      required: false
+      default: "smart_offload"
+      selector:
+        select:
+          options: ["mirror", "smart_offload", "full_offload"]
+    local_keep_count:
+      required: false
+      default: 2
+      selector:
+        number:
+          min: 0
+          max: 50
+    remote_retention_days:
+      required: false
+      default: 90
+      selector:
+        number:
+          min: 0
+          max: 3650

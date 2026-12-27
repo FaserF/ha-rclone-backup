@@ -50,6 +50,28 @@ CONF_TRASH_ENABLED: Final = "trash_enabled"
 CONF_TRASH_PATH: Final = "trash_path"
 CONF_SUPERVISOR_MOUNT_NAME: Final = "supervisor_mount_name"
 
+# Integration backup artifact offload constants (opt-in)
+CONF_AUTO_OFFLOAD_INTEGRATION_BACKUPS: Final = "auto_offload_integration_backups"
+CONF_INTEGRATION_BACKUP_REMOTE_PATH: Final = "integration_backup_remote_path"
+CONF_INTEGRATION_BACKUP_MODE: Final = "integration_backup_mode"
+CONF_INTEGRATION_BACKUP_LOCAL_KEEP: Final = "integration_backup_local_keep"
+CONF_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS: Final = (
+    "integration_backup_remote_retention_days"
+)
+INTEGRATION_BACKUP_MODE_MIRROR: Final = "mirror"
+INTEGRATION_BACKUP_MODE_SMART_OFFLOAD: Final = "smart_offload"
+INTEGRATION_BACKUP_MODE_FULL_OFFLOAD: Final = "full_offload"
+INTEGRATION_BACKUP_MODES: Final = (
+    INTEGRATION_BACKUP_MODE_MIRROR,
+    INTEGRATION_BACKUP_MODE_SMART_OFFLOAD,
+    INTEGRATION_BACKUP_MODE_FULL_OFFLOAD,
+)
+DEFAULT_AUTO_OFFLOAD_INTEGRATION_BACKUPS: Final = False
+DEFAULT_INTEGRATION_BACKUP_REMOTE_PATH: Final = "/backups/integrations"
+DEFAULT_INTEGRATION_BACKUP_MODE: Final = INTEGRATION_BACKUP_MODE_SMART_OFFLOAD
+DEFAULT_INTEGRATION_BACKUP_LOCAL_KEEP: Final = 2
+DEFAULT_INTEGRATION_BACKUP_REMOTE_RETENTION_DAYS: Final = 90
+
 DEFAULT_NAME: Final = "Rclone Backup"
 DEFAULT_BACKUP_PATH: Final = "/backups/homeassistant"
 DEFAULT_RC_ENABLED: Final = True
