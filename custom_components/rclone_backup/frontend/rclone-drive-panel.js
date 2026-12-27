@@ -1,10 +1,8 @@
 import { DRIVE_STYLES } from "./drive-styles.js";
-import { el, makeIcon } from "./drive-icons.js";
-import {
-  openDeleteDialog,
-  openMoveDialog,
-  openPromptDialog,
-} from "./drive-dialogs.js";
+import { el } from "./drive-icons.js";
+import { appendDriveHeader } from "./drive-topbar.js";
+import { openDeleteDialog } from "./drive-dialogs.js";
+import { handleDelete, handleMove, handleNewFolder, handleRename } from "./drive-actions.js";
 import { openPreviewModal } from "./drive-preview-modal.js";
 import { bindDropZone, renderUploadQueue, uploadSingleFile } from "./drive-upload.js";
 import {
@@ -179,105 +177,28 @@ class RcloneDrivePanel extends HTMLElement {
     return copy;
   }
 
-  async _handleNewFolder() {
-    const name = await openPromptDialog(this.shadowRoot, {
-      title: "New Folder",
-      label: `Create folder inside ${this._currentPath}`,
-      confirmText: "Create",
-    });
-    if (!name) return;
-    const target = this._currentPath === "/" ? `/${name}` : `${this._currentPath}/${name}`;
-    try {
-      await this._apiFetch(`/api/rclone_backup/${this._entryId}/mkdir`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: target }),
-      });
-      await this._loadDirectory(this._currentPath);
-    } catch (err) {
-      this._error = err.message;
-      this._render();
-    }
-  }
-
-  async _handleRename(item) {
-    const newName = await openPromptDialog(this.shadowRoot, {
-      title: "Rename",
-      label: "New name",
-      initialValue: item.name,
-      confirmText: "Rename",
-    });
-    if (!newName || newName === item.name) return;
-    const parent = item.path.split("/").slice(0, -1).join("/") || "/";
-    const dst = parent === "/" ? `/${newName}` : `${parent}/${newName}`;
-    try {
-      await this._apiFetch(`/api/rclone_backup/${this._entryId}/move`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ src: item.path, dst, confirm_protected: item.is_protected }),
-      });
-      await this._loadDirectory(this._currentPath);
-    } catch (err) {
-      this._error = err.message;
-      this._render();
-    }
-  }
-
-  async _handleMove(item) {
+  _actionCtx() {
     const entry = this._currentEntry();
-    const res = await openMoveDialog(this.shadowRoot, {
-      item,
-      backupPath: entry?.backup_path || "/backups/homeassistant",
-      fetchDirs: async (dir) => {
-        const d = await this._apiFetch(
-          `/api/rclone_backup/${this._entryId}/list?path=${encodeURIComponent(dir)}`
-        );
-        return d.items || [];
-      },
-    });
-    if (!res) return;
-    try {
-      await this._apiFetch(`/api/rclone_backup/${this._entryId}/move`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          src: item.path,
-          dst: res.dst,
-          confirm_protected: res.confirmProtected,
-        }),
-      });
-      await this._loadDirectory(this._currentPath);
-    } catch (err) {
-      this._error = err.message;
-      this._render();
-    }
-  }
-
-  async _handleDelete(items) {
-    const entry = this._currentEntry();
-    const decision = await openDeleteDialog(this.shadowRoot, {
-      items,
-      trashEnabled: Boolean(entry?.trash_enabled),
+    return {
+      root: this.shadowRoot,
+      entryId: this._entryId,
+      currentPath: this._currentPath,
       inTrash: this._inTrash,
+      trashEnabled: Boolean(entry?.trash_enabled),
       backupPath: entry?.backup_path || "/backups/homeassistant",
-    });
-    if (!decision?.confirmed) return;
-    try {
-      await this._apiFetch(`/api/rclone_backup/${this._entryId}/delete`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          paths: items.map((i) => i.path),
-          permanent: decision.permanent,
-          confirm_protected: decision.confirmProtected,
-        }),
-      });
-      await this._loadDirectory(this._currentPath);
-    } catch (err) {
-      this._error = err.message;
-      this._render();
-    }
+      apiFetch: (u, o) => this._apiFetch(u, o),
+      reload: () => this._loadDirectory(this._currentPath),
+    };
   }
+
+  async _runAction(fn) {
+    try { await fn(); } catch (err) { this._error = err.message; this._render(); }
+  }
+
+  _handleNewFolder() { return this._runAction(() => handleNewFolder(this._actionCtx())); }
+  _handleRename(item) { return this._runAction(() => handleRename(this._actionCtx(), item)); }
+  _handleMove(item) { return this._runAction(() => handleMove(this._actionCtx(), item)); }
+  _handleDelete(items) { return this._runAction(() => handleDelete(this._actionCtx(), items)); }
 
   async _uploadFiles(fileList) {
     if (!this._entryId || !fileList?.length) return;
@@ -388,100 +309,50 @@ class RcloneDrivePanel extends HTMLElement {
     );
 
     const main = el("main", "main");
-    const topbar = el("div", "topbar");
-    const menuBtn = el("button", "btn mobile-menu-btn", "☰");
-    menuBtn.onclick = () => { this._sidebarOpen = !this._sidebarOpen; this._render(); };
-    topbar.append(menuBtn);
-
-    const searchWrap = el("div", "search-wrap");
-    searchWrap.append(makeIcon("search"));
-    const searchInput = el("input", "search-input");
-    searchInput.type = "search";
-    searchInput.placeholder = "Search in Cloud Drive...";
-    searchInput.value = this._searchQuery;
-    searchInput.onkeydown = (ev) => { if (ev.key === "Enter") this._runSearch(searchInput.value); };
-    searchWrap.append(searchInput);
-    if (this._searchQuery) {
-      const clr = el("button", "search-clear", "✕");
-      clr.onclick = () => this._loadDirectory(this._currentPath);
-      searchWrap.append(clr);
-    }
-    topbar.append(searchWrap);
-
-    const actions = el("div", "toolbar-actions");
-    const sortSel = el("select", "sort-select");
-    for (const [k, label] of [["name", "Name"], ["size", "Size"], ["mtime", "Modified"]]) {
-      const opt = el("option", "", `Sort: ${label}`);
-      opt.value = k;
-      opt.selected = this._sortBy === k;
-      sortSel.append(opt);
-    }
-    sortSel.onchange = () => { this._sortBy = sortSel.value; this._render(); };
-    const dirBtn = el("button", "btn btn-icon", this._sortAsc ? "↑" : "↓");
-    dirBtn.onclick = () => { this._sortAsc = !this._sortAsc; this._render(); };
-    const viewBtn = el("button", "btn", this._viewMode === "grid" ? "List" : "Grid");
-    viewBtn.onclick = () => {
-      this._viewMode = this._viewMode === "grid" ? "list" : "grid";
-      localStorage.setItem("rclone_drive_view", this._viewMode);
-      this._render();
-    };
-    const refBtn = el("button", "btn btn-icon", "↻");
-    refBtn.onclick = () => (this._inTrash ? this._loadTrash() : this._loadDirectory(this._currentPath));
-    actions.append(sortSel, dirBtn, viewBtn, refBtn);
-    topbar.append(actions);
-    main.append(topbar);
-
-    if (this._error) {
-      const banner = el("div", "status-banner");
-      banner.append(el("span", "", this._error));
-      const closeErr = el("button", "btn btn-icon", "✕");
-      closeErr.onclick = () => { this._error = ""; this._render(); };
-      banner.append(closeErr);
-      main.append(banner);
-    }
-
-    const subbar = el("div", "subbar");
-    const crumbs = el("div", "breadcrumbs");
-    if (this._inTrash) {
-      crumbs.append(el("span", "crumb current", "Trash"));
-    } else if (this._searchQuery) {
-      crumbs.append(el("span", "crumb current", `Search: "${this._searchQuery}"`));
-    } else {
-      this._breadcrumbs.forEach((c, idx) => {
-        if (idx > 0) crumbs.append(el("span", "crumb-sep", "/"));
-        const btn = el("button", `crumb${idx === this._breadcrumbs.length - 1 ? " current" : ""}`, c.name);
-        btn.onclick = () => this._loadDirectory(c.path);
-        crumbs.append(btn);
-      });
-    }
-    subbar.append(crumbs);
-
-    if (this._inTrash && this._trashItems.length) {
-      const emptyBtn = el("button", "btn btn-danger", "Empty Trash");
-      emptyBtn.onclick = async () => {
-        const dec = await openDeleteDialog(root, {
-          items: this._trashItems.map((t) => ({ name: t.name, is_protected: false })),
-          trashEnabled: false,
-          inTrash: true,
-          backupPath: "/",
-        });
-        if (!dec?.confirmed) return;
-        await this._apiFetch(`/api/rclone_backup/${this._entryId}/trash/empty`, { method: "POST" });
-        await this._loadTrash();
-      };
-      subbar.append(emptyBtn);
-    } else if (this._selected.size > 0) {
-      const bulk = el("div", "bulk-bar");
-      const chosen = this._items.filter((i) => this._selected.has(i.path));
-      bulk.append(el("span", "", `${chosen.length} selected`));
-      const dlBulk = el("button", "btn", "Download");
-      dlBulk.onclick = () => chosen.filter((i) => !i.is_dir).forEach((i) => this._triggerDownload(i));
-      const delBulk = el("button", "btn btn-danger", "Delete");
-      delBulk.onclick = () => this._handleDelete(chosen);
-      bulk.append(dlBulk, delBulk);
-      subbar.append(bulk);
-    }
-    main.append(subbar);
+    appendDriveHeader(
+      main,
+      {
+        searchQuery: this._searchQuery,
+        sortBy: this._sortBy,
+        sortAsc: this._sortAsc,
+        viewMode: this._viewMode,
+        error: this._error,
+        inTrash: this._inTrash,
+        breadcrumbs: this._breadcrumbs,
+        trashItems: this._trashItems,
+        selectedSize: this._selected.size,
+        selected: this._selected,
+        items: this._items,
+      },
+      {
+        onToggleSidebar: () => { this._sidebarOpen = !this._sidebarOpen; this._render(); },
+        onSearch: (q) => this._runSearch(q),
+        onClearSearch: () => this._loadDirectory(this._currentPath),
+        onSortChange: (val) => { this._sortBy = val; this._render(); },
+        onToggleSortDir: () => { this._sortAsc = !this._sortAsc; this._render(); },
+        onToggleViewMode: () => {
+          this._viewMode = this._viewMode === "grid" ? "list" : "grid";
+          localStorage.setItem("rclone_drive_view", this._viewMode);
+          this._render();
+        },
+        onRefresh: () => (this._inTrash ? this._loadTrash() : this._loadDirectory(this._currentPath)),
+        onClearError: () => { this._error = ""; this._render(); },
+        onNavigate: (p) => this._loadDirectory(p),
+        onEmptyTrash: async () => {
+          const dec = await openDeleteDialog(root, {
+            items: this._trashItems.map((t) => ({ name: t.name, is_protected: false })),
+            trashEnabled: false,
+            inTrash: true,
+            backupPath: "/",
+          });
+          if (!dec?.confirmed) return;
+          await this._apiFetch(`/api/rclone_backup/${this._entryId}/trash/empty`, { method: "POST" });
+          await this._loadTrash();
+        },
+        onBulkDownload: (chosen) => chosen.filter((i) => !i.is_dir).forEach((i) => this._triggerDownload(i)),
+        onBulkDelete: (chosen) => this._handleDelete(chosen),
+      }
+    );
 
     if (this._inTrash) {
       main.append(
