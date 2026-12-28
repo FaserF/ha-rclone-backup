@@ -89,10 +89,15 @@ Home Assistant Rclone WebDAV & RC Backup Agent + Storage Quota Sensors
 | `trash_enabled` | `options:init` | `option` | Move Deleted Files to Soft-Trash Folder |
 | `trash_path` | `options:init` | `option` | Soft-Trash Folder Path on Remote |
 | `supervisor_mount_name` | `options:init` | `option` | Auto-Reload HA Supervisor Network Storage Mount Name (optional) |
+| `auto_offload_integration_backups` | `options:init` | `option` | Auto-offload integration backups |
+| `integration_backup_remote_path` | `options:init` | `option` | Integration backup remote path |
+| `integration_backup_mode` | `options:init` | `option` | Integration backup offload mode |
+| `integration_backup_local_keep` | `options:init` | `option` | Local backups to keep (smart_offload) |
+| `integration_backup_remote_retention_days` | `options:init` | `option` | Remote backup retention (days) |
 
 ## 🔌 Services & Endpoints
 
-**Home Assistant Services:** `rclone_backup.refresh`, `rclone_backup.sync_config`, `rclone_backup.sync_folder`
+**Home Assistant Services:** `rclone_backup.refresh`, `rclone_backup.sync_config`, `rclone_backup.sync_folder`, `rclone_backup.sync_integration_backups`, `rclone_backup.upload_backup_artifact`
 
 ## 🔌 Integrations & Protocols
 
