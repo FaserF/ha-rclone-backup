@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 try:
     import probatio as vol
 except ImportError:
@@ -113,7 +115,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             schema=SERVICE_ENTRY_SCHEMA,
         )
 
-    async def _handle_upload_artifact(call: ServiceCall) -> dict[str, object]:
+    async def _handle_upload_artifact(call: ServiceCall) -> dict[str, Any]:
         return await async_upload_backup_artifact(
             hass,
             file_path=str(call.data["file_path"]),
@@ -127,7 +129,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             metadata=call.data.get("metadata"),
         )
 
-    async def _handle_sync_artifacts(call: ServiceCall) -> dict[str, object]:
+    async def _handle_sync_artifacts(call: ServiceCall) -> dict[str, Any]:
         return await async_sync_integration_backups(
             hass,
             domains=call.data.get("domains"),
