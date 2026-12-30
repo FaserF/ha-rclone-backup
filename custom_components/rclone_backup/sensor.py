@@ -41,7 +41,6 @@ def _status_attributes(
     quota = data.quota
     attrs: dict[str, Any] = {
         "backup_path": coordinator.client.backup_path,
-        "endpoint_url": coordinator.client.base_url,
         "rc_available": data.rc_available,
         "rclone_version": data.version,
         "backups_count": data.backups_count,
